@@ -350,3 +350,219 @@ Tham khảo cấu trúc mô-đun:
 - https://www.odoo.com/documentation/19.0/developer/tutorials/server_framework_101/01_architecture.html
 - https://www.odoo.com/documentation/19.0/developer/reference/backend/module.html
 - https://www.odoo.com/documentation/19.0/developer/tutorials/define_module_data.html
+
+## 18. Đề xuất MVP: Tra cứu tồn kho và lập phiếu điều chuyển nháp
+
+Trạng thái: Đề xuất chờ nhóm và người hướng dẫn xác nhận.
+Các lựa chọn dưới đây chưa được xem là khả năng đã kiểm chứng trên Odoo.
+
+### 18.1. Mục tiêu và giá trị
+
+Cho phép người dùng hỏi tồn kho bằng tiếng Việt và lập phiếu điều chuyển
+nháp giữa hai kho qua chatbot, có kiểm tra quyền và xác nhận trước khi ghi.
+
+Luồng này giúp chứng minh chatbot có thể sử dụng dữ liệu nghiệp vụ thật
+và hỗ trợ một công việc kho vận cụ thể.
+
+### 18.2. Phạm vi phiên bản đầu
+
+Bao gồm:
+
+- Mô-đun SGS có thể cài đặt trên Odoo 19 Community.
+- Giao diện chat bên trong Odoo, sử dụng phiên đăng nhập hiện tại.
+- Tìm sản phẩm và hỏi lại khi kết quả không rõ ràng.
+- Tra cứu số liệu tồn tại kho được phép xem.
+- Đề xuất lập phiếu điều chuyển nháp cho một sản phẩm mỗi yêu cầu.
+- Hiển thị thông tin và nhận xác nhận trước khi tạo phiếu.
+- Kiểm tra lại quyền và điều kiện nghiệp vụ khi thực thi.
+- Trả mã phiếu, trạng thái và liên kết mở phiếu sau khi tạo thành công.
+- Xử lý thiếu dữ liệu, thiếu quyền, hủy, gửi trùng và lỗi AI.
+
+Giới hạn đề xuất:
+
+- Một công ty, hai kho và sản phẩm không quản lý lô/sê-ri.
+- Sử dụng đơn vị tính mặc định của sản phẩm.
+- Chatbot dừng ở tạo phiếu nháp; không tự xác nhận, giữ chỗ hoặc hoàn tất
+  dịch chuyển hàng.
+- Không hỗ trợ điều chuyển liên công ty trong phiên bản đầu.
+
+Các năng lực dự báo, RAG, đánh giá nhà cung cấp, phát hiện bất thường,
+kết nối sàn và vận chuyển vẫn thuộc định hướng đề tài. Việc bố trí chúng
+sau MVP phải được nhóm/người hướng dẫn chấp thuận, không mặc định loại bỏ.
+
+### 18.3. Tình huống sử dụng chính
+
+1. Quản lý kho hỏi tồn kho của sản phẩm X tại kho A.
+2. Chatbot xác định đúng sản phẩm và kho; hỏi lại nếu chưa rõ.
+3. Máy chủ đọc số liệu Odoo theo quyền người dùng.
+4. Chatbot trả số liệu, đơn vị tính, kho và thời điểm truy vấn.
+5. Người dùng yêu cầu lập phiếu chuyển một số lượng từ A sang B.
+6. Máy chủ kiểm tra dữ liệu và tạo đề xuất chờ xác nhận.
+7. Giao diện hiển thị sản phẩm, số lượng, đơn vị tính, kho nguồn,
+   kho đích và hành động “Tạo phiếu nháp”.
+8. Người dùng xác nhận hoặc hủy.
+9. Nếu xác nhận, máy chủ kiểm tra lại và tạo phiếu nháp.
+10. Hệ thống trả kết quả thực tế; người dùng mở phiếu để xử lý tiếp
+    bằng quy trình Odoo.
+
+Không diễn đạt số lượng trên phiếu nháp là số lượng đã được giữ chỗ.
+
+### 18.4. Quyết định kiến trúc đề xuất cho MVP
+
+| Quyết định | Lý do | Sự đánh đổi |
+| --- | --- | --- |
+| Một mô-đun SGS trong Odoo | Tập trung nghiệp vụ và quyền trong cùng ứng dụng | Phải kiểm soát thời gian chờ khi gọi AI |
+| Gọi nhà cung cấp AI qua lớp tích hợp Python trong mô-đun | Giảm số tiến trình cần vận hành cho luồng đầu | Chưa tách triển khai AI độc lập |
+| Chưa triển khai ai_service riêng trong MVP | Luồng đầu chỉ cần diễn giải và gọi công cụ | Cần đánh giá lại khi thêm dự báo hoặc tác vụ dài |
+| Chỉ tạo phiếu nháp qua chatbot | Giới hạn thao tác ghi và giữ bước xử lý kho rõ ràng | Người dùng tiếp tục hoàn tất trong Odoo |
+| Xác nhận bằng nút giao diện | Gắn xác nhận với đúng đề xuất do máy chủ lưu | Cần quản lý trạng thái đề xuất |
+| Chưa dùng RAG cho số liệu tồn | Số liệu được lấy trực tiếp qua công cụ Odoo | Chưa hỗ trợ hỏi đáp tài liệu |
+
+Cây ai_service/ tại mục 17 là hướng mở rộng, không phải thành phần bắt buộc
+khởi tạo cho MVP này.
+
+MCP được đề tài nêu rõ nhưng chưa được xác định mức bắt buộc cho phiên bản
+đầu. Nếu nhóm/người hướng dẫn yêu cầu MCP ngay trong MVP, phải bổ sung
+thiết kế kết nối và thử nghiệm trước khi chốt kiến trúc này.
+
+### 18.5. Điểm vào và đường đi dữ liệu
+
+Giao diện chat gửi yêu cầu đến điểm vào của mô-đun SGS trong Odoo.
+
+- Điểm vào xác thực phiên, kiểm tra cấu trúc và giới hạn đầu vào.
+- Lớp điều phối hội thoại lựa chọn ngữ cảnh và gọi AI khi cần.
+- Bộ thực thi công cụ chỉ nhận tên công cụ được cho phép.
+- Phương thức nghiệp vụ kiểm tra quyền, dữ liệu và trạng thái.
+- Dữ liệu được đọc/ghi qua ORM trong ngữ cảnh người dùng hiện tại.
+- Kết quả công cụ được trả lại AI khi cần diễn giải.
+- Kết quả tạo phiếu và liên kết phiếu do máy chủ cung cấp trực tiếp,
+  không phụ thuộc vào việc AI diễn giải thành công.
+
+Không nhận danh tính hoặc quyền người dùng do AI tự khai báo.
+Dịch vụ AI không có kết nối trực tiếp đến PostgreSQL.
+
+Nhà cung cấp/model, phương thức gọi API và phiên bản phụ thuộc cần được
+chọn dựa trên nghiên cứu và thử nghiệm, trước khi đánh dấu sẵn sàng.
+
+### 18.6. Hợp đồng công cụ dự kiến
+
+Đây là tên giao diện do SGS đề xuất, không phải tên model/phương thức
+Odoo đã được xác minh.
+
+| Công cụ | Đầu vào chính | Đầu ra chính |
+| --- | --- | --- |
+| find_products | Từ khóa sản phẩm | Danh sách định danh, mã, tên và đơn vị tính được phép xem |
+| get_stock_summary | Định danh sản phẩm và kho | Số liệu tồn đã định nghĩa, đơn vị tính, phạm vi và thời điểm đọc |
+| prepare_transfer_draft | Sản phẩm, kho nguồn/đích, số lượng | Định danh đề xuất và nội dung chờ xác nhận |
+
+Máy chủ kiểm tra:
+
+- Định danh tồn tại, thuộc công ty hiện tại và nằm trong quyền truy cập.
+- Số lượng là số hợp lệ, lớn hơn không, đúng độ chính xác đơn vị tính.
+- Kho nguồn khác kho đích.
+- Sản phẩm thuộc phạm vi hỗ trợ.
+- Tuyến điều chuyển và cấu hình kho đáp ứng luồng đã chọn.
+
+Tồn thực tế, lượng đã giữ chỗ và lượng khả dụng phải được phân biệt rõ.
+Công thức và phạm vi vị trí kho được xác minh với người phụ trách Odoo;
+không tự dùng một trường hoặc phép trừ chưa kiểm chứng.
+
+Thao tác thực thi đề xuất không được cung cấp như công cụ ghi tự do cho AI.
+Giao diện xác nhận gửi định danh đề xuất đến máy chủ để xử lý.
+
+Kết quả công cụ chứa trạng thái, dữ liệu hoặc mã lỗi và mã tương quan.
+Lỗi nội bộ không trả nguyên traceback hoặc thông tin kết nối cho AI.
+
+### 18.7. Hội thoại và xác nhận
+
+Trạng thái đề xuất:
+
+- Đang thu thập thông tin.
+- Chờ người dùng xác nhận.
+- Đang xử lý.
+- Thành công.
+- Đã hủy.
+- Hết hiệu lực.
+- Thất bại.
+
+Máy chủ lưu người sở hữu, tham số nghiệp vụ, trạng thái và kết quả.
+Mỗi đề xuất chỉ được tạo tối đa một phiếu nháp, kể cả khi có yêu cầu
+xác nhận đồng thời hoặc gửi lại.
+
+Đề xuất có hiệu lực 10 phút theo cấu hình khởi đầu được đề xuất.
+Thay đổi sản phẩm, số lượng hoặc kho tạo đề xuất mới và yêu cầu xác nhận lại.
+
+Khi thực thi phải kiểm tra lại quyền, cấu hình và điều kiện nghiệp vụ.
+Nếu điều kiện không còn đáp ứng thì không tạo phiếu và thông báo lý do.
+
+Thông tin nghiệp vụ được lưu trong Odoo. Hội thoại chỉ gửi các lượt liên
+quan đến tác vụ hiện tại cho AI; chính sách lưu/xóa hội thoại phải được
+nhóm chốt trước khi sử dụng dữ liệu thật.
+
+### 18.8. Phân quyền MVP
+
+| Hành động | Nhân viên kho | Quản lý được cấp quyền |
+| --- | --- | --- |
+| Hỏi tồn kho | Trong phạm vi được phân công | Trong phạm vi được phân công |
+| Xem đề xuất | Đề xuất của chính mình | Đề xuất của chính mình |
+| Xác nhận tạo phiếu nháp | Không cấp trong MVP đề xuất | Có, nếu đủ quyền nghiệp vụ |
+| Xác nhận/hoàn tất điều chuyển qua chatbot | Không | Không |
+
+Hai kho cùng công ty không đồng nghĩa mọi người dùng đều được truy cập
+cả hai. Quyền đối với nguồn và đích phải được kiểm tra riêng.
+
+Không mặc định có sẵn quy tắc giới hạn người dùng theo kho trong Odoo.
+Cách thực thi giới hạn này cần được nghiên cứu và kiểm thử.
+
+### 18.9. Ngữ cảnh gửi AI và hành vi khi lỗi
+
+Chỉ gửi thông tin cần cho tác vụ: câu hỏi, kết quả tìm sản phẩm, kho được
+phép sử dụng, số liệu tồn liên quan và định nghĩa công cụ.
+
+Không gửi khóa API, mật khẩu, thông tin kết nối cơ sở dữ liệu, dữ liệu
+khách hàng hoặc giá vốn không cần thiết cho luồng này.
+
+- Nhiều sản phẩm trùng tên: yêu cầu người dùng chọn.
+- Thiếu kho hoặc số lượng: hỏi bổ sung.
+- Thiếu quyền: từ chối, không tiết lộ số liệu bị hạn chế.
+- AI lỗi hoặc trả công cụ không hợp lệ: không thực hiện nghiệp vụ.
+- Người dùng hủy: không tạo chứng từ kho.
+- Gửi lại xác nhận: trả kết quả đã có, không tạo thêm phiếu.
+- AI lỗi sau khi tạo phiếu: vẫn hiển thị kết quả máy chủ đã ghi nhận.
+- Chưa xác định kết quả thực thi: tra lại đề xuất trước khi cho phép thử lại.
+
+### 18.10. Ánh xạ yêu cầu và tiêu chí nghiệm thu
+
+Các mã MVP dưới đây là định danh cục bộ, cần liên kết sang SRS khi nhóm
+ban hành mã yêu cầu chính thức.
+
+| Mã | Yêu cầu | Cách kiểm chứng |
+| --- | --- | --- |
+| MVP-01 | Mô-đun SGS cài được trên Odoo 19 Community | Cài trên môi trường thử và mở được giao diện chat |
+| MVP-02 | Trả tồn đúng sản phẩm, kho và quyền | Đối chiếu bộ dữ liệu cố định với Odoo trong cùng phạm vi |
+| MVP-03 | Hỏi lại khi sản phẩm không rõ | Dữ liệu thử có sản phẩm trùng tên; chưa đọc/ghi nhầm sản phẩm |
+| MVP-04 | Chỉ ghi sau xác nhận | Trước xác nhận không có phiếu; sau xác nhận có đúng một phiếu nháp |
+| MVP-05 | Hủy không tạo phiếu | Kiểm tra không phát sinh chứng từ kho từ đề xuất đã hủy |
+| MVP-06 | Không vượt quyền | Tài khoản hạn chế không đọc kho khác hoặc dùng đề xuất người khác |
+| MVP-07 | Chống thực thi trùng | Gửi lại và gửi đồng thời xác nhận; chỉ có một phiếu |
+| MVP-08 | Kiểm tra lại khi thực thi | Thu hồi quyền sau lúc đề xuất; yêu cầu bị từ chối |
+| MVP-09 | Không làm sai nghiệp vụ khi AI lỗi | Giả lập timeout và đầu ra sai; không có thao tác ghi ngoài xác nhận |
+| MVP-10 | Dừng đúng ở phiếu nháp | Tồn vật lý và lượng giữ chỗ không đổi do việc tạo phiếu nháp |
+
+Kết quả kiểm thử thực tế chưa có; bảng này là kế hoạch nghiệm thu.
+
+### 18.11. Các điểm phải xác minh trước khi chốt
+
+1. Model, field, phương thức và cấu hình Odoo 19 Community cho luồng đọc
+   tồn và tạo phiếu điều chuyển nháp; kèm nguồn hoặc bằng chứng thử.
+2. Cách ánh xạ hai kho sang vị trí nguồn/đích và loại hoạt động phù hợp.
+3. Cách giới hạn quyền theo phạm vi kho và giữ nguyên danh tính người dùng.
+4. Khả năng gọi công cụ của nhà cung cấp/model AI được chọn.
+5. Khả năng chống tạo trùng và trả lại kết quả khi kết nối bị gián đoạn.
+6. Mức bắt buộc của MCP và các năng lực AI còn lại trong phạm vi học phần.
+
+Thử nghiệm điểm 1–3 trước, tiếp theo là tích hợp AI và xác nhận chống trùng.
+Mỗi thử nghiệm ghi câu hỏi, thiết lập, bước chạy, kết quả và quyết định.
+
+Chỉ chuyển trạng thái từ đề xuất sang thiết kế đã thống nhất khi các lựa
+chọn được nhóm duyệt và các điểm rủi ro quan trọng có bằng chứng.
