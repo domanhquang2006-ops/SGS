@@ -566,3 +566,309 @@ Mỗi thử nghiệm ghi câu hỏi, thiết lập, bước chạy, kết quả 
 
 Chỉ chuyển trạng thái từ đề xuất sang thiết kế đã thống nhất khi các lựa
 chọn được nhóm duyệt và các điểm rủi ro quan trọng có bằng chứng.
+
+## 19. Kiểm chứng Odoo 19 Community cho luồng MVP
+
+### 19.1. Nguồn và giới hạn kiểm chứng
+
+Đã xác minh bằng cách đọc mã nguồn chính thức odoo/odoo, nhánh 19.0,
+ghim tại commit:
+
+b2d91ae393ddf57ebb0acc9e6062cf581a35c983
+
+Các kết luận “Đã xác minh” trong mục này là kết quả đọc mã nguồn,
+không phải kết quả chạy trên môi trường SGS.
+
+Chưa kiểm tra:
+
+- Cài đặt mô-đun SGS trên Odoo.
+- Cấu hình hai kho và loại hoạt động trên cơ sở dữ liệu thử.
+- Tạo phiếu bằng tài khoản hạn chế.
+- Tính toàn vẹn khi xác nhận đồng thời.
+- Hành vi khi có mô-đun bổ sung thay đổi nghiệp vụ.
+
+Mục này xác nhận sự tồn tại và hành vi đọc được của các thành phần Odoo;
+không đánh dấu toàn bộ các thử nghiệm tại mục 18.11 là đã hoàn thành.
+
+### 19.2. Mô-đun nền tảng
+
+Đã xác minh: mô-đun Inventory có tên kỹ thuật stock và có mã nguồn
+trong kho Community, khai báo giấy phép LGPL-3. [O1]
+
+Đề xuất: mô-đun SGS phụ thuộc stock cho luồng MVP.
+Các phụ thuộc giao diện bổ sung phải được khai báo theo cách triển khai
+thực tế; chưa khẳng định manifest của SGS đã được kiểm thử.
+
+Không cần xây dựng bảng sản phẩm, kho hoặc phiếu điều chuyển thay thế
+các model chuẩn dưới đây.
+
+### 19.3. Model và field cần dùng
+
+Các field trong bảng đã được xác minh trong mã nguồn tại commit đã ghim.
+
+| Model | Field liên quan | Vai trò trong MVP | Nguồn |
+| --- | --- | --- | --- |
+| product.product | id, default_code, active, product_tmpl_id | Chọn đúng biến thể sản phẩm | O2 |
+| product.template, được product.product kế thừa ủy quyền | name, uom_id, company_id | Tên, đơn vị tính và công ty của sản phẩm | O2, O3 |
+| Phần mở rộng sản phẩm của stock | is_storable, tracking | Chỉ nhận sản phẩm theo dõi tồn, tracking = none | O4 |
+| stock.warehouse | id, name, code, active, company_id, lot_stock_id, view_location_id, int_type_id | Xác định kho và vị trí/loại hoạt động | O5 |
+| stock.location | id, complete_name, active, usage, location_id, company_id | Xác định vị trí nguồn, đích và cây vị trí | O6 |
+| stock.quant | product_id, location_id, company_id, quantity, reserved_quantity, owner_id, lot_id | Tổng hợp tồn trong phạm vi được phép | O7 |
+| stock.picking.type | code, warehouse_id, company_id, default_location_src_id, default_location_dest_id | Chọn loại hoạt động internal | O8 |
+| stock.picking | name, picking_type_id, location_id, location_dest_id, move_ids, state, company_id, origin | Phiếu điều chuyển nháp | O8 |
+| stock.move | product_id, product_uom_qty, product_uom, location_id, location_dest_id, picking_id, company_id, state, quantity, additional | Dòng nhu cầu điều chuyển | O9 |
+| uom.uom | Các phương thức round(), compare(), is_zero() | So sánh/làm tròn số lượng theo cơ chế của bản kiểm chứng | O10 |
+
+Lưu ý:
+
+- Tồn được tra theo product.product, không cộng nhầm các biến thể chỉ vì
+  chúng thuộc cùng product.template.
+- Không mặc định default_code là định danh duy nhất.
+- is_storable và tracking được stock bổ sung trên product.template.
+- Không dùng điều kiện type = product theo ví dụ phiên bản cũ:
+  bản mã nguồn đã kiểm tra dùng type = consu cho hàng hóa và is_storable
+  để biểu thị theo dõi tồn. [O3, O4]
+- company_id trên sản phẩm có thể để trống. SGS phải xử lý sản phẩm dùng
+  chung; không chỉ chấp nhận sản phẩm có company_id bằng công ty hiện tại.
+- company_id của stock.picking là field liên quan từ picking_type_id;
+  không nhận một giá trị công ty tùy ý từ AI. [O8]
+
+### 19.4. Định nghĩa số liệu tồn cho MVP
+
+Đã xác minh:
+
+- stock.quant.quantity là số lượng theo đơn vị tính mặc định của sản phẩm.
+- stock.quant.reserved_quantity là lượng đã giữ chỗ.
+- stock.quant.available_quantity được tính bằng quantity trừ
+  reserved_quantity trên từng quant. [O7]
+
+Đề xuất định nghĩa dữ liệu trả về:
+
+- on_hand_qty: tổng quantity trong tập quant đã giới hạn.
+- reserved_qty: tổng reserved_quantity trong cùng tập quant.
+- unreserved_qty: on_hand_qty trừ reserved_qty.
+- Kèm product_id, warehouse_id, đơn vị tính, phạm vi vị trí và thời điểm đọc.
+
+Đây là tên trường phản hồi của SGS, không phải field mới đã có trong Odoo.
+
+Phạm vi đề xuất:
+
+1. Công ty hiện tại đã được xác thực.
+2. Sản phẩm đã được xác định rõ và người dùng được phép đọc.
+3. Các vị trí internal đang hoạt động thuộc cây lot_stock_id của kho.
+4. Người dùng được phép sử dụng đầy đủ phạm vi vị trí đang tổng hợp.
+5. Chỉ lượng hàng không có chủ sở hữu bên ngoài: owner_id = False.
+6. Sản phẩm không theo dõi lô/sê-ri, phù hợp giới hạn MVP.
+
+Tên hiển thị phải diễn đạt đúng “tồn tại vị trí Stock và các vị trí con”.
+Không gọi đây là toàn bộ tồn của kho nếu còn khu vực khác ngoài phạm vi.
+
+Đề xuất tổng hợp bằng ORM trên stock.quant trong ngữ cảnh người dùng,
+chẳng hạn _read_group() với quantity:sum và reserved_quantity:sum.
+Đây là phương thức nội bộ, chỉ gọi từ mã máy chủ và phải có kiểm thử
+khi thay đổi phiên bản. [O11]
+
+Không cho AI truyền domain, context, danh sách field hoặc biểu thức
+tổng hợp tùy ý.
+
+Không tự động biến kết quả âm thành 0 hoặc coi số lượng chưa giữ chỗ là
+cam kết có thể xuất hàng. Luồng MVP chưa thực hiện giữ chỗ.
+
+Nếu người dùng chỉ được xem một phần vị trí, không trả tổng một phần rồi
+gắn nhãn là toàn bộ phạm vi kho.
+
+### 19.5. Các hàm tồn kho không nên dùng thiếu kiểm soát
+
+Đã xác minh: stock.quant._get_available_quantity() gọi self.sudo(). [O7]
+
+Vì vậy, không dùng hàm này như một phép đọc tự bảo đảm quyền cho chatbot.
+Thiết kế MVP ưu tiên truy vấn ORM có giới hạn và không chủ động nâng quyền
+trong lớp tích hợp SGS.
+
+Đã xác minh: product.product có qty_available, free_qty và
+virtual_available. Các field này phụ thuộc ngữ cảnh vị trí/kho; mã nguồn
+đọc khóa warehouse_id và location. [O4]
+
+Không đọc số liệu mặc định rồi gán nhãn cho một kho cụ thể.
+Không đồng nhất free_qty với virtual_available:
+một field biểu thị lượng còn tự do sử dụng, field kia là số lượng dự kiến
+có tính đến các dịch chuyển liên quan.
+
+MVP chọn hợp đồng tổng hợp quant tại mục 19.4 để làm rõ phạm vi,
+thay vì trộn nhiều cách tính trong cùng một câu trả lời.
+
+### 19.6. Ánh xạ kho sang phiếu nháp
+
+Đã xác minh:
+
+- stock.warehouse.lot_stock_id là vị trí Stock của kho.
+- stock.warehouse.int_type_id liên kết loại hoạt động nội bộ.
+- stock.picking.type.code có giá trị internal.
+- Loại hoạt động nội bộ có thể mặc định cả nguồn và đích về vị trí Stock
+  của chính kho đó. [O5, O8]
+
+Đề xuất cho yêu cầu từ kho A sang kho B:
+
+- picking_type_id: loại hoạt động nội bộ đã cấu hình và kiểm tra cho A.
+- location_id: vị trí nguồn được máy chủ ánh xạ từ A.
+- location_dest_id: vị trí đích được máy chủ ánh xạ từ B.
+- Nguồn và đích khác nhau, đang hoạt động và thuộc cùng công ty.
+- Không để AI tự chọn ID vị trí ngoài danh sách được phép.
+- Không dựa vào onchange của giao diện để điền đúng nguồn/đích khi tạo
+  qua ORM.
+
+Đây là cách biểu diễn phiếu nháp đơn giản cho MVP.
+Chưa xác nhận đây là quy trình vận chuyển liên kho đầy đủ có bước xuất,
+quá cảnh và nhận. Nếu nghiệp vụ yêu cầu các bước đó, phải thiết kế bổ sung.
+
+### 19.7. Phương thức tạo phiếu và giới hạn trạng thái
+
+Đề xuất gọi stock.picking.create() trong một giao dịch để tạo phiếu cùng
+một stock.move thông qua move_ids.
+
+Dữ liệu phiếu do máy chủ chuẩn bị:
+
+- picking_type_id.
+- location_id và location_dest_id.
+- origin để truy vết đề xuất SGS.
+- move_ids chứa dòng nhu cầu.
+
+Dữ liệu dòng nhu cầu:
+
+- product_id.
+- product_uom_qty: số lượng yêu cầu.
+- product_uom: uom_id mặc định của sản phẩm.
+- location_id và location_dest_id khớp phiếu.
+- company_id khớp công ty của loại hoạt động.
+
+Không truyền quantity thực hiện, move_line_ids hoặc additional = True.
+Không nhận state hoặc từ điển giá trị create() tùy ý do AI cung cấp.
+
+Đã xác minh:
+
+- stock.move mặc định state = draft.
+- product_uom_qty là nhu cầu dự kiến.
+- quantity được tính từ số lượng trên các dòng thao tác chi tiết.
+- stock.picking.state được tính theo trạng thái các move. [O8, O9]
+
+Điểm cần kiểm soát:
+
+stock.picking.create() gọi _autoconfirm_picking(). Hàm này có thể xác nhận
+khi move.additional là True hoặc khi move nháp có quantity khác 0. [O8]
+
+Do đó “chỉ gọi create()” không tự chứng minh phiếu luôn ở trạng thái nháp.
+
+Sau khi tạo, SGS phải kiểm tra phiếu và các move vẫn draft.
+Nếu trạng thái không đúng cam kết, phát sinh lỗi để giao dịch được
+rollback; không trả kết quả thành công hoặc cố ép state trở lại draft.
+
+Không gọi qua chatbot:
+
+- stock.picking.action_confirm().
+- stock.picking.action_assign().
+- stock.picking.button_validate().
+- stock.move._action_confirm(), _action_assign(), _action_done().
+
+Đã xác minh: action_assign() có thể xác nhận phiếu nháp và giữ chỗ;
+button_validate() có thể xác nhận rồi thực hiện bước hoàn tất. [O8]
+
+Chưa chạy thử: tạo phiếu theo dữ liệu trên có giữ nguyên draft và không
+thay đổi quantity/reserved_quantity trên môi trường SGS hay không.
+
+### 19.8. Quyền chuẩn Odoo và quyền bổ sung SGS
+
+Đã xác minh trong ACL của stock:
+
+| Model | Nhóm chuẩn | Quyền được cấp trong ACL đã kiểm tra |
+| --- | --- | --- |
+| product.product và product.template | stock.group_stock_user | Đọc |
+| stock.warehouse | base.group_user | Đọc |
+| stock.location | base.group_user | Đọc |
+| stock.picking.type | base.group_user | Đọc |
+| stock.quant | base.group_user | Đọc |
+| stock.picking | stock.group_stock_user | Đọc, ghi, tạo, xóa |
+| stock.move | stock.group_stock_user | Đọc, ghi, tạo |
+| stock.picking và stock.move | stock.group_stock_manager | Đọc, ghi, tạo, xóa |
+
+Nguồn: [O12]. Quyền thực tế còn phụ thuộc các nhóm khác và record rule.
+
+stock.group_stock_manager kế thừa stock.group_stock_user.
+Các record rule trong stock_security.xml đã kiểm tra chủ yếu giới hạn
+theo công ty; không tạo sẵn danh sách kho riêng cho từng nhân viên. [O13]
+
+Hệ quả đối với SGS:
+
+- Không coi Inventory User là vai trò chỉ đọc.
+- Không cấp Inventory Administrator chỉ để cho phép chatbot tạo phiếu.
+- Cần nhóm quyền SGS riêng cho hành động xác nhận tạo phiếu nháp.
+- Cần cấu hình kho được phép và kiểm tra cả nguồn lẫn đích tại máy chủ.
+- Danh tính và công ty lấy từ phiên đăng nhập, không từ câu trả lời AI.
+- Mọi điểm vào công khai của SGS đều phải kiểm tra lại quyền.
+
+Đề xuất dùng check_access() hoặc has_access() của ORM cho quyền model
+và bản ghi, kết hợp chính sách kho của SGS. [O11]
+
+Kiểm tra quyền tạo trên model không thay thế kiểm tra quyền đọc sản phẩm,
+loại hoạt động, kho, vị trí hoặc các quy tắc áp dụng khi create().
+
+Phạm vi cam kết của MVP là kiểm soát đường thao tác qua SGS.
+Nếu cần cấm một người dùng tạo phiếu từ mọi giao diện/API Odoo, phải
+thiết kế lại quyền toàn hệ thống; một nhóm SGS hoặc việc ẩn nút chat
+không tự thu hồi quyền chuẩn mà người đó đã có.
+
+### 19.9. Phần SGS cần tự xây dựng
+
+Các tên dưới đây là đề xuất mới, chưa tồn tại trong mã nguồn SGS:
+
+- Nhóm cho phép xác nhận tạo phiếu nháp qua chatbot.
+- Cấu hình kho được phép theo người dùng.
+- Model đề xuất điều chuyển, ví dụ sgs.transfer.proposal.
+- Liên kết từ đề xuất sang stock.picking đã tạo.
+- Phương thức xác nhận có kiểm tra chủ sở hữu, hạn dùng và quyền.
+- Cơ chế bảo đảm một đề xuất chỉ tạo tối đa một phiếu khi chạy đồng thời.
+
+Model đề xuất cần quản lý người sở hữu, công ty, sản phẩm, nguồn/đích,
+số lượng, đơn vị tính, thời hạn, trạng thái và phiếu kết quả.
+
+ACL, record rule và phương thức máy chủ phải ngăn người dùng tự sửa
+người sở hữu, trạng thái thành công hoặc phiếu kết quả bằng yêu cầu RPC.
+
+origin chỉ phục vụ truy vết, không phải khóa chống tạo trùng.
+Cách khóa và ràng buộc chống trùng cần thiết kế, kiểm thử riêng.
+
+### 19.10. Thử nghiệm cần thực hiện tiếp
+
+| Thử nghiệm | Kết quả cần quan sát |
+| --- | --- |
+| Sản phẩm có nhiều biến thể | Tìm đúng product.product, không cộng nhầm |
+| Tồn tại Stock và vị trí con | Tổng đúng phạm vi công bố |
+| Có lượng giữ chỗ và hàng của chủ sở hữu khác | Phân biệt các lượng và loại đúng dữ liệu ngoài phạm vi |
+| Người dùng không được phép vào kho B | Không đọc tồn B hoặc dùng B làm nguồn/đích |
+| Sản phẩm dùng chung công ty | Được xử lý theo chính sách, không bị từ chối chỉ vì company_id trống |
+| Tạo phiếu từ A sang B | Đúng loại hoạt động, nguồn/đích, sản phẩm, đơn vị và nhu cầu |
+| Kiểm tra phiếu sau create() | Phiếu và move vẫn draft; tồn và lượng giữ chỗ không đổi |
+| Payload có quantity/state/additional | SGS từ chối hoặc loại bỏ theo danh sách trường được phép |
+| Inventory User không có nhóm SGS tạo phiếu | Bị từ chối ở điểm vào SGS dù có ACL stock chuẩn |
+| Hai xác nhận đồng thời | Một đề xuất chỉ liên kết đúng một phiếu |
+| Mất phản hồi sau thực thi | Tra lại kết quả, không tạo thêm phiếu |
+
+Chỉ sau các thử nghiệm mới xác nhận tính khả thi vận hành cho môi trường SGS.
+
+### 19.11. Nguồn mã đã kiểm tra
+
+Các đường dẫn và dòng dưới đây thuộc commit đã ghim, không trỏ theo
+nhánh thay đổi liên tục.
+
+[O1]: https://github.com/odoo/odoo/blob/b2d91ae393ddf57ebb0acc9e6062cf581a35c983/addons/stock/__manifest__.py
+[O2]: https://github.com/odoo/odoo/blob/b2d91ae393ddf57ebb0acc9e6062cf581a35c983/addons/product/models/product_product.py#L17-L57
+[O3]: https://github.com/odoo/odoo/blob/b2d91ae393ddf57ebb0acc9e6062cf581a35c983/addons/product/models/product_template.py#L49-L130
+[O4]: https://github.com/odoo/odoo/blob/b2d91ae393ddf57ebb0acc9e6062cf581a35c983/addons/stock/models/product.py#L46-L87
+[O5]: https://github.com/odoo/odoo/blob/b2d91ae393ddf57ebb0acc9e6062cf581a35c983/addons/stock/models/stock_warehouse.py#L24-L77
+[O6]: https://github.com/odoo/odoo/blob/b2d91ae393ddf57ebb0acc9e6062cf581a35c983/addons/stock/models/stock_location.py#L29-L85
+[O7]: https://github.com/odoo/odoo/blob/b2d91ae393ddf57ebb0acc9e6062cf581a35c983/addons/stock/models/stock_quant.py#L45-L122
+[O8]: https://github.com/odoo/odoo/blob/b2d91ae393ddf57ebb0acc9e6062cf581a35c983/addons/stock/models/stock_picking.py
+[O9]: https://github.com/odoo/odoo/blob/b2d91ae393ddf57ebb0acc9e6062cf581a35c983/addons/stock/models/stock_move.py
+[O10]: https://github.com/odoo/odoo/blob/b2d91ae393ddf57ebb0acc9e6062cf581a35c983/addons/uom/models/uom_uom.py#L114-L134
+[O11]: https://github.com/odoo/odoo/blob/b2d91ae393ddf57ebb0acc9e6062cf581a35c983/odoo/orm/models.py
+[O12]: https://github.com/odoo/odoo/blob/b2d91ae393ddf57ebb0acc9e6062cf581a35c983/addons/stock/security/ir.model.access.csv#L1-L22
+[O13]: https://github.com/odoo/odoo/blob/b2d91ae393ddf57ebb0acc9e6062cf581a35c983/addons/stock/security/stock_security.xml
