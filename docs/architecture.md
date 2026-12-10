@@ -457,7 +457,9 @@ Odoo đã được xác minh.
 
 Máy chủ kiểm tra:
 
-- Định danh tồn tại, thuộc công ty hiện tại và nằm trong quyền truy cập.
+- Định danh tồn tại và nằm trong quyền truy cập. Kho, loại hoạt động và
+  vị trí nguồn/đích phải thuộc công ty hiện tại theo phạm vi MVP; sản phẩm
+  được phép thuộc công ty hiện tại hoặc dùng chung với company_id = False.
 - Số lượng là số hợp lệ, lớn hơn không, đúng độ chính xác đơn vị tính.
 - Kho nguồn khác kho đích.
 - Sản phẩm thuộc phạm vi hỗ trợ.
@@ -650,6 +652,10 @@ Lưu ý:
 - Kèm product_id, warehouse_id, đơn vị tính, phạm vi vị trí và thời điểm đọc.
 
 Đây là tên trường phản hồi của SGS, không phải field mới đã có trong Odoo.
+
+Nếu sản phẩm hợp lệ, người dùng có đủ quyền đối với toàn bộ phạm vi đã
+công bố và truy vấn thành công nhưng không có quant phù hợp, ba số liệu
+trả về đều bằng 0. Không dùng số 0 để thay cho lỗi truy vấn hoặc thiếu quyền.
 
 Phạm vi đề xuất:
 

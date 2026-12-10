@@ -79,7 +79,9 @@ Giới hạn áp dụng khi kiểm thử MVP (trừ khi nhóm duyệt mở rộn
 
 - Một công ty, hai kho, sản phẩm không quản lý lô/sê-ri.
 - Sử dụng đơn vị tính mặc định của sản phẩm.
-- Không kiểm thử tự xác nhận, giữ chỗ hoặc hoàn tất phiếu qua chatbot.
+- Không triển khai luồng thành công xác nhận, giữ chỗ hoặc hoàn tất phiếu
+  qua chatbot. Vẫn kiểm thử rằng SGS không cho thực hiện các hành động này
+  và việc tạo phiếu không kích hoạt chúng ngoài ý muốn.
 - Không kiểm thử điều chuyển liên công ty.
 
 ### 4.2. Phạm vi mở rộng theo đề tài (kiểm thử khi nhóm chốt kích hoạt)
@@ -127,8 +129,11 @@ thử bắt buộc sau khi nhóm xác nhận phạm vi và có thiết kế/mã 
    kết quả phải khớp số liệu Odoo, có đơn vị tính, kho và thời điểm đọc.
 2. Từ khóa khớp nhiều sản phẩm hoặc thiếu tên kho: hệ thống phải hỏi lại
    để người dùng chọn, không tự chọn ngầm và không đọc/ghi nhầm.
-3. Sản phẩm không tồn tại hoặc không có phát sinh trong phạm vi xem:
-   trả thông báo không có dữ liệu, không suy diễn thành số liệu giả.
+3. Phân biệt các kết quả sau:
+   - Không tìm thấy sản phẩm được phép xem: thông báo không tìm thấy.
+   - Sản phẩm hợp lệ, đã kiểm tra đầy đủ quyền và phạm vi nhưng không có
+     quant phù hợp: trả on_hand_qty = 0, reserved_qty = 0, unreserved_qty = 0.
+   - Thiếu quyền hoặc truy vấn thất bại: trả lỗi tương ứng, không đổi thành 0.
 4. Kho nằm ngoài phạm vi phân công của người dùng: từ chối rõ ràng,
    không tiết lộ tồn kho hay gợi ý số liệu của kho bị hạn chế.
 5. Dịch vụ AI lỗi hoặc mất kết nối: báo lỗi hệ thống, không dùng văn bản
@@ -191,7 +196,7 @@ dữ liệu ra cho AI hoặc người dùng.
 | Hỏi tồn kho thuộc kho khác | Từ chối | Từ chối (nếu không gán) | Không lộ tồn kho hoặc tồn tại bản ghi |
 | Xem đề xuất của chính mình | Cho phép | Cho phép | Chỉ thấy đề xuất thuộc sở hữu |
 | Xem/xác nhận đề xuất người khác | Từ chối | Từ chối | Không mở hoặc thực thi được |
-| Bấm xác nhận tạo phiếu nháp | Từ chối | Cho phép (nếu đủ quyền Odoo) | Không tạo phiếu khi chưa có quyền |
+| Bấm xác nhận tạo phiếu nháp qua SGS | Từ chối | Cho phép khi có quyền SGS, quyền Odoo cần thiết và quyền với cả nguồn/đích | Máy chủ từ chối nếu thiếu bất kỳ điều kiện nào |
 | Xác nhận hoặc hoàn tất dịch chuyển qua chat | Từ chối | Từ chối | Không có công cụ/hành động thực thi |
 
 Khi mở rộng sang toàn bộ đề tài, bổ sung ma trận kiểm thử riêng cho
@@ -265,6 +270,39 @@ yêu cầu, người dùng, hành động và kết quả.
 Các mã trên là dữ liệu mẫu phục vụ dựng môi trường thử, không phải dữ
 liệu vận hành thực tế.
 
+### 11.4. Bộ số liệu đối chiếu đề xuất
+
+Đây là dữ liệu thử dự kiến, chưa được tạo hoặc chạy trên Odoo.
+Dùng cùng một đơn vị tính, sản phẩm theo dõi tồn và không quản lý lô/sê-ri.
+
+Đối với SKU-STD-01 tại WH-A:
+
+| Vị trí | Chủ sở hữu | quantity | reserved_quantity | Tính vào kết quả |
+| --- | --- | --- | --- | --- |
+| Stock của WH-A | Không có chủ sở hữu bên ngoài | 12 | 3 | Có |
+| Vị trí internal con của Stock | Không có chủ sở hữu bên ngoài | 8 | 2 | Có |
+| Vị trí internal ngoài cây Stock | Không có chủ sở hữu bên ngoài | 25 | 0 | Không |
+| Stock của WH-A | Một đối tác bên ngoài | 7 | 0 | Không |
+
+Kết quả mong đợi: on_hand_qty = 20, reserved_qty = 5,
+unreserved_qty = 15. Phản hồi phải nêu đúng phạm vi Stock và các vị trí con.
+
+Bộ dữ liệu bổ sung:
+
+- SKU-NO-STOCK: sản phẩm hợp lệ, không có quant phù hợp; kết quả 0/0/0.
+- SKU-NEG-STOCK: quantity = -2, reserved_quantity = 0 trong phạm vi;
+  kết quả -2/0/-2, không tự đổi số âm thành 0.
+- Một sản phẩm dùng chung có company_id = False.
+- Hai biến thể cùng template nhưng có số lượng khác nhau để kiểm tra
+  không cộng nhầm biến thể.
+
+Chuẩn bị lượng giữ chỗ bằng quy trình nghiệp vụ trên môi trường thử;
+không ghi trực tiếp reserved_quantity chỉ để tạo dữ liệu.
+
+Chạy đối chiếu trong điều kiện không có giao dịch kho khác làm thay đổi
+dữ liệu. Dùng đúng công ty, vị trí và chủ sở hữu theo mục 19.4 của
+architecture.md; không lấy tổng mặc định toàn kho làm số liệu chuẩn.
+
 ## 12. Bộ kiểm thử MVP và ánh xạ tiêu chí nghiệm thu
 
 Bảng dưới đây ánh xạ trực tiếp mục 18.10 (`MVP-01` đến `MVP-10`) và mục
@@ -274,7 +312,7 @@ cần chuẩn bị. Kết quả thực thi hiện đều ở trạng thái `Not 
 | Mã TC | Liên kết | Mục tiêu kiểm thử | Điều kiện và bước chính | Kết quả mong đợi | Trạng thái |
 | --- | --- | --- | --- | --- | --- |
 | `TC-SGS-001` | `MVP-01` | Cài mô-đun SGS trên Odoo 19 Community | Cài `sgs` trên DB thử sạch, đăng nhập và mở màn hình chat | Cài không lỗi; giao diện chat mở được theo phiên đăng nhập | `Not Run` |
-| `TC-SGS-002` | `MVP-02`, mục 14.1 | Đọc tồn kho đúng sản phẩm, kho và quyền | Hỏi tồn `SKU-STD-01` tại `WH-A` bằng `sgs_qa_staff_a` | Số liệu tồn thực tế, giữ chỗ, khả dụng, UoM và thời điểm khớp Odoo | `Not Run` |
+| `TC-SGS-002` | `MVP-02`, mục 14.1 | Đọc tồn kho đúng sản phẩm, kho và quyền | Hỏi tồn `SKU-STD-01` tại `WH-A` bằng `sgs_qa_staff_a` | on_hand_qty/reserved_qty/unreserved_qty = 20/5/15 theo mục 11.4; đúng đơn vị, thời điểm và nhãn phạm vi; loại vị trí ngoài cây Stock và hàng chủ sở hữu khác | `Not Run` |
 | `TC-SGS-003` | `MVP-03` | Hỏi lại khi sản phẩm hoặc thông tin chưa rõ | Hỏi từ khóa chung của `SKU-DUP-01`/`02` hoặc thiếu kho | Chatbot yêu cầu làm rõ; không đọc/ghi nhầm sản phẩm | `Not Run` |
 | `TC-SGS-004` | `MVP-04`, mục 14.3 | Chỉ ghi phiếu nháp sau khi người dùng xác nhận | Yêu cầu chuyển `WH-A` -> `WH-B`; kiểm tra Odoo trước và sau khi xác nhận | Trước xác nhận không có phiếu; sau xác nhận có đúng 1 phiếu nháp và link | `Not Run` |
 | `TC-SGS-005` | `MVP-05`, mục 14.4 | Hủy đề xuất không phát sinh chứng từ | Tạo đề xuất điều chuyển và bấm hủy trên giao diện | Đề xuất chuyển `Đã hủy`; không có phiếu kho nào được tạo | `Not Run` |
@@ -285,6 +323,15 @@ cần chuẩn bị. Kết quả thực thi hiện đều ở trạng thái `Not 
 | `TC-SGS-010` | `MVP-10` | Dừng đúng ở phiếu nháp | Kiểm tra tồn vật lý và giữ chỗ của `SKU-STD-01` trước và sau `TC-SGS-004` | Phiếu ở trạng thái nháp; tồn vật lý và lượng giữ chỗ không thay đổi | `Not Run` |
 | `TC-SGS-011` | mục 18.7 | Kiểm tra hết hiệu lực và sửa tham số đề xuất | Để đề xuất quá 10 phút rồi xác nhận; thử đổi số lượng sau khi đã đề xuất | Đề xuất quá hạn báo `Hết hiệu lực`; đổi tham số tạo đề xuất mới | `Not Run` |
 | `TC-SGS-012` | mục 14.8, 14.10 | Đối chiếu log tương quan và rò rỉ dữ liệu | Kiểm tra payload gửi AI, log hệ thống và truy xuất tài liệu (nếu bật RAG) | Không lộ bí mật/dữ liệu ngoài quyền; đối chiếu được log bằng mã tương quan | `Not Run` |
+| `TC-SGS-013` | mục 19.4 | Không có quant khác với không tìm thấy sản phẩm | Hỏi SKU-NO-STOCK rồi hỏi SKU-404 bằng tài khoản đủ quyền | Sản phẩm hợp lệ trả 0/0/0; mã không tồn tại trả không tìm thấy | `Not Run` |
+| `TC-SGS-014` | mục 19.3, 19.10 | Không cộng nhầm biến thể | Chuẩn bị hai biến thể cùng template, chọn một biến thể rõ ràng | Chỉ tổng hợp tồn của product.product đã chọn | `Not Run` |
+| `TC-SGS-015` | mục 19.3 | Chấp nhận sản phẩm dùng chung | Tra tồn và chuẩn bị phiếu với sản phẩm company_id = False, đủ quyền | Không từ chối chỉ vì company_id trống; vẫn kiểm tra quyền và kho | `Not Run` |
+| `TC-SGS-016` | mục 19.4 | Không gắn nhãn tổng một phần là toàn phạm vi | Tài khoản chỉ được xem một phần vị trí trong phạm vi Stock | SGS từ chối trả tổng toàn phạm vi; không tiết lộ dữ liệu bị hạn chế | `Not Run` |
+| `TC-SGS-017` | mục 19.8 | Quyền Odoo không thay thế quyền SGS | Inventory User có quyền tạo stock.picking nhưng không có quyền SGS; gọi trực tiếp điểm xác nhận SGS | Bị từ chối, không tạo phiếu qua SGS | `Not Run` |
+| `TC-SGS-018` | mục 19.7 | Không nhận trường ghi tùy ý | Gửi quantity, state, additional hoặc move_line_ids ngoài hợp đồng cho phép | Trường không được chuyển tùy ý vào ORM; không xác nhận, giữ chỗ hoặc hoàn tất ngoài ý muốn | `Not Run` |
+| `TC-SGS-019` | mục 19.7 | Rollback khi phiếu không còn draft | Giả lập trong môi trường thử việc create làm phiếu/move chuyển khỏi draft | SGS báo thất bại; thay đổi nghiệp vụ của giao dịch bị rollback | `Not Run` |
+| `TC-SGS-020` | mục 18.9, 19.10 | Mất phản hồi không tạo thêm phiếu | Ngắt phản hồi sau khi giao dịch tạo phiếu đã thành công; gửi lại cùng đề xuất | Tra lại và trả phiếu cũ, không tạo phiếu thứ hai | `Not Run` |
+| `TC-SGS-021` | mục 19.4 | Không che số lượng âm | Hỏi SKU-NEG-STOCK trong phạm vi đủ quyền | Trả -2/0/-2 và đúng phạm vi; không tự đổi thành 0 | `Not Run` |
 
 Các bài kiểm thử nâng cao (mục 14.9 đánh giá dự báo trên tập tách khỏi
 dữ liệu huấn luyện, kiểm thử Barcode, Batch Picking, webhook kênh bán)
@@ -353,7 +400,7 @@ Mỗi lỗi được ghi thành một mục độc lập với định danh `BUG
 | --- | --- |
 | Điều kiện bắt đầu kiểm thử (Entry) | Có môi trường thử độc lập; mô-đun cài được; có tài khoản theo vai trò và bộ dữ liệu đối chiếu; rõ phạm vi bản dựng |
 | Điều kiện tạm dừng (Suspension) | Môi trường hỏng, lỗi cài đặt làm không đăng nhập được hoặc không mở được giao diện chính (đánh dấu `Blocked` các ca liên quan) |
-| Điều kiện sẵn sàng nghiệm thu MVP (Exit) | Toàn bộ `TC-SGS-001` đến `TC-SGS-012` đã chạy (không còn `Not Run` ngoài phạm vi thống nhất); `MVP-01` đến `MVP-10` đạt có bằng chứng; không còn lỗi mức Nghiêm trọng/Cao chưa xử lý hoặc chưa được nhóm chấp nhận bằng văn bản |
+| Điều kiện sẵn sàng nghiệm thu MVP (Exit) | Các ca TC-SGS-001 đến TC-SGS-021 thuộc phạm vi đã chốt đều Pass và có bằng chứng; không còn Not Run hoặc Blocked trong phạm vi nghiệm thu; MVP-01 đến MVP-10 đạt. Mục không áp dụng phải có lý do được nhóm thống nhất. Không còn lỗi Nghiêm trọng/Cao chưa xử lý hoặc chưa có quyết định chấp nhận rủi ro bằng văn bản. |
 
 ## 15. Công việc tiếp theo của Tester và các điểm cần xác nhận
 
