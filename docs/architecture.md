@@ -878,3 +878,189 @@ nhánh thay đổi liên tục.
 [O11]: https://github.com/odoo/odoo/blob/b2d91ae393ddf57ebb0acc9e6062cf581a35c983/odoo/orm/models.py
 [O12]: https://github.com/odoo/odoo/blob/b2d91ae393ddf57ebb0acc9e6062cf581a35c983/addons/stock/security/ir.model.access.csv#L1-L22
 [O13]: https://github.com/odoo/odoo/blob/b2d91ae393ddf57ebb0acc9e6062cf581a35c983/addons/stock/security/stock_security.xml
+
+## 20. Hợp đồng công cụ và xác nhận cho MVP
+
+Trạng thái: Thiết kế đề xuất, chưa triển khai hoặc chạy thử.
+Mục này cụ thể hóa mục 18.6–18.9 và sử dụng phạm vi dữ liệu tại mục 19.4.
+
+### 20.1. Quy tắc chung
+
+- Chỉ công cụ nằm trong danh sách máy chủ cho phép mới được thực thi.
+- Máy chủ xác định người dùng, công ty và quyền từ phiên đăng nhập.
+- Không nhận domain, context, tên model, phương thức hoặc trường ORM
+  tùy ý từ AI.
+- Kiểm tra cấu trúc và quyền trước khi đọc/ghi dữ liệu.
+- ID do AI đề nghị vẫn phải được máy chủ xác minh.
+- Phản hồi chỉ chứa các trường được định nghĩa cho tác vụ.
+
+Các tên và kiểu dữ liệu dưới đây là hợp đồng SGS đề xuất,
+không phải API chuẩn đã tồn tại trong Odoo.
+
+### 20.2. Cấu trúc phản hồi chung
+
+| Trường | Kiểu | Ý nghĩa |
+| --- | --- | --- |
+| status | Chuỗi | ok, needs_input hoặc error |
+| data | Đối tượng hoặc null | Kết quả hợp lệ của công cụ |
+| error_code | Chuỗi hoặc null | Mã lỗi chuẩn hóa |
+| message | Chuỗi | Thông báo an toàn cho người dùng |
+| correlation_id | Chuỗi | Mã liên kết yêu cầu với nhật ký |
+
+needs_input dùng khi người dùng cần bổ sung hoặc lựa chọn thông tin.
+error dùng khi yêu cầu bị từ chối hoặc xử lý thất bại.
+
+Không trả traceback, khóa API, câu SQL hoặc thông tin kết nối.
+Không dùng phản hồi lỗi để tiết lộ dữ liệu ngoài quyền.
+
+### 20.3. find_products
+
+Đầu vào:
+
+| Trường | Kiểu | Quy tắc |
+| --- | --- | --- |
+| query | Chuỗi | Bắt buộc, không rỗng sau khi loại khoảng trắng đầu/cuối |
+
+Máy chủ tìm trong sản phẩm đang hoạt động, thuộc phạm vi MVP và được
+người dùng phép xem. Kết quả phải nhận diện đến product.product.
+
+data chứa danh sách kết quả gồm:
+
+- product_id: số nguyên.
+- code: mã nội bộ, có thể trống.
+- name: tên hiển thị phân biệt được biến thể.
+- uom_id: số nguyên.
+- uom_name: chuỗi.
+
+Không coi mã nội bộ là duy nhất.
+Không tự chọn khi còn nhiều kết quả phù hợp.
+Không có kết quả thì thông báo không tìm thấy sản phẩm được phép xem.
+
+Giới hạn độ dài truy vấn và số kết quả phải được cấu hình, ghi nhận khi
+triển khai; không trả danh sách không giới hạn cho AI.
+
+### 20.4. get_stock_summary
+
+Đầu vào bắt buộc:
+
+- product_id: số nguyên.
+- warehouse_id: số nguyên.
+
+Máy chủ kiểm tra sản phẩm, kho và đầy đủ quyền đối với phạm vi tổng hợp.
+Phạm vi và công thức phải tuân theo mục 19.4.
+
+data khi thành công:
+
+- product_id, warehouse_id.
+- uom_id, uom_name.
+- on_hand_qty, reserved_qty, unreserved_qty: số hữu hạn.
+- scope_description: mô tả phạm vi vị trí và chủ sở hữu.
+- observed_at: thời điểm đọc theo UTC.
+
+Sản phẩm hợp lệ, đủ quyền và truy vấn thành công nhưng không có quant
+phù hợp trả 0/0/0. Thiếu quyền hoặc lỗi truy vấn không trả thay bằng 0.
+Số âm được giữ nguyên theo hợp đồng hiện tại.
+
+Đây là số liệu tại thời điểm đọc, không phải cam kết giữ chỗ hàng.
+
+### 20.5. prepare_transfer_draft
+
+Đầu vào bắt buộc:
+
+- product_id: số nguyên.
+- source_warehouse_id: số nguyên.
+- destination_warehouse_id: số nguyên.
+- quantity: số hữu hạn, lớn hơn 0 theo độ chính xác được hỗ trợ.
+
+Đơn vị tính lấy từ sản phẩm; công ty, vị trí và loại hoạt động được
+máy chủ ánh xạ và kiểm tra.
+
+Công cụ chỉ tạo đề xuất SGS, chưa tạo stock.picking hoặc stock.move.
+
+data khi thành công:
+
+- proposal_id: định danh do máy chủ cấp.
+- product_id, tên sản phẩm, đơn vị tính.
+- Kho nguồn, kho đích và số lượng.
+- action: create_draft_transfer.
+- expires_at: thời điểm hết hiệu lực.
+- confirmation_required: true.
+
+Thời hạn khởi đầu đề xuất là 10 phút kể từ lúc máy chủ tạo đề xuất.
+Giao diện lấy thời hạn máy chủ trả về, không tự đặt lại khi tải trang.
+
+### 20.6. Xác nhận và hủy bằng giao diện
+
+Xác nhận tạo phiếu không được cung cấp như công cụ ghi tự do cho AI.
+
+Giao diện gửi proposal_id cùng phiên đăng nhập đến điểm xử lý xác nhận.
+Máy chủ sử dụng tham số đã lưu; không lấy lại nội dung cần ghi từ một
+thông điệp xác nhận bằng ngôn ngữ tự nhiên.
+
+Trước thực thi, máy chủ kiểm tra:
+
+1. Chủ sở hữu đề xuất và công ty.
+2. Quyền SGS, quyền Odoo và quyền đối với nguồn/đích.
+3. Trạng thái, thời hạn và tham số nghiệp vụ hiện tại.
+4. Đề xuất chưa tạo phiếu thành công.
+
+Nếu đề xuất đã thành công, sau khi kiểm tra quyền xem kết quả, trả lại
+phiếu đã liên kết; không tạo phiếu khác hoặc áp dụng lại thao tác.
+
+Nếu đề xuất đã hủy hoặc hết hiệu lực, từ chối thực thi.
+Khi thay đổi sản phẩm, kho hoặc số lượng, đề xuất cũ bị hủy và máy chủ
+tạo đề xuất mới cần xác nhận lại.
+
+Hủy chỉ áp dụng cho đề xuất đang chờ xác nhận.
+Đề xuất đã tạo phiếu thành công không được coi là hủy phiếu bằng việc
+bấm nút hủy đề xuất.
+
+### 20.7. Giao dịch và kết quả ghi
+
+Việc nhận quyền thực thi, tạo phiếu và liên kết kết quả phải có cơ chế
+chống thực hiện trùng khi nhiều yêu cầu đến đồng thời.
+
+Không dùng thao tác kiểm tra trạng thái đơn thuần rồi tạo phiếu như
+bằng chứng đã bảo đảm chống trùng. Cơ chế khóa/ràng buộc cụ thể vẫn cần
+được thiết kế và thử nghiệm theo mục 19.9.
+
+Kết quả thành công do máy chủ trả gồm:
+
+- proposal_id.
+- picking_id.
+- picking_name.
+- picking_state: draft.
+- Thông tin mở phiếu được máy chủ tạo và kiểm soát.
+
+Chỉ thông báo thành công khi giao dịch đã được hệ thống ghi nhận thành công.
+Nếu phiếu hoặc move không còn draft, xử lý thất bại và rollback theo mục 19.7.
+
+Khi chưa xác định giao dịch đã thành công hay chưa, giao diện tra lại kết
+quả theo proposal_id; không tạo một đề xuất thay thế để thử lại tự động.
+
+### 20.8. Mã lỗi dự kiến
+
+| Mã | Trường hợp |
+| --- | --- |
+| INVALID_INPUT | Thiếu trường, sai kiểu hoặc số lượng không hợp lệ |
+| NOT_FOUND | Không tìm được đối tượng phù hợp được phép sử dụng |
+| ACCESS_DENIED | Không đủ quyền thực hiện yêu cầu |
+| UNSUPPORTED_SCOPE | Yêu cầu vượt giới hạn MVP |
+| PROPOSAL_EXPIRED | Đề xuất đã hết hiệu lực |
+| PROPOSAL_CANCELLED | Đề xuất đã hủy |
+| INVALID_PROPOSAL_STATE | Trạng thái không cho phép hành động yêu cầu |
+| BUSINESS_CONDITION_CHANGED | Điều kiện nghiệp vụ không còn phù hợp |
+| AI_UNAVAILABLE | Không lấy được kết quả AI hợp lệ |
+| OPERATION_FAILED | Thao tác không hoàn thành và không được báo thành công |
+
+Không trả chi tiết giúp phân biệt sự tồn tại của bản ghi bị hạn chế.
+Thông báo cho người dùng phải phù hợp ngữ cảnh và không chứa lỗi nội bộ.
+
+### 20.9. Điều kiện hoàn thiện trước triển khai
+
+- Nhóm thống nhất hợp đồng này và liên kết với SRS.
+- Chốt nhà cung cấp/model AI, giới hạn ngữ cảnh và thời gian chờ.
+- Chốt chính sách lưu/xóa hội thoại.
+- Chốt cơ chế khóa và ràng buộc chống thực hiện trùng.
+- Bổ sung ca kiểm thử cho hợp đồng khi triển khai.
+- Giữ nguyên trạng thái chưa chạy đối với mọi thử nghiệm chưa có bằng chứng.
