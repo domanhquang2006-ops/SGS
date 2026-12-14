@@ -26,17 +26,19 @@
 
 ---
 
-## 3. Phân công Sở hữu Tài liệu (Document Owners — D3)
+## 3. Thông tin Nhóm & Phân công Sở hữu (SGSiverTeam)
 
-> **Lưu ý cho nhóm:** Xác nhận và bổ sung đầy đủ họ tên/vai trò của cả 5 thành viên trước khi merge PR lên `main` (Slide 4).
+Nhóm **SGSiverTeam** phân công 5 mảng sở hữu chính theo hướng dẫn Buổi 2 (Slide 3–4) kết hợp quy tắc *Every member remains an AI-first developer* (mỗi thành viên chịu trách nhiệm chính 1 mảng và cùng tham gia phát triển, review, kiểm thử):
 
-| Role (Slide 6) | Thành viên / GitHub | Tài liệu sở hữu chính |
-| :--- | :--- | :--- |
-| **Role 1** — Product & Scope | `leduykhanhdevs` *(xác nhận tên đầy đủ)* | [project_brief.md](docs/project_brief.md), [Báo cáo đề tài gốc PDF](report/H%E1%BB%87%20th%E1%BB%91ng%20SCM%20v%C3%A0%20Kho%20v%E1%BA%ADn%20Th%C3%B4ng%20minh%20tr%C3%AAn%20Odoo%20%26%20AI-1.pdf) |
-| **Role 2** — Business & SRS | `TriKiet` *(cập nhật GitHub username)* | [business_analysis.md](docs/business_analysis.md), [srs.md](docs/srs.md) |
-| **Role 3** — Technical Research | Thành viên nhóm *(cập nhật tên & GitHub)* | [odoo_research.md](docs/odoo_research.md), [ai_research.md](docs/ai_research.md), [feasibility_poc.md](docs/feasibility_poc.md) |
-| **Role 4** — Solution Architect | `Do Manh Quang` (`domanhquang2006-ops`) | [architecture.md](docs/architecture.md) |
-| **Role 5** — QA, Planning & Eng | `tnha4209-cmyk` *(xác nhận tên & đầu mối Planning)* | [tester.md](docs/tester.md), [project_plan_backlog.md](docs/project_plan_backlog.md), [README.md](README.md), [AGENTS.md](AGENTS.md) |
+| STT | Họ và tên | Email | GitHub | Vai trò & Mảng sở hữu chính (Main) | Mảng phối hợp (Support) | Tài liệu sở hữu chính (D3) |
+| :-: | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | **Lê Duy Khánh** | `khanhdevs19@gmail.com` | `leduykhanhdevs` | **Team Leader & Delivery** · **Business & Product (Main)** | Planning, Demo & Mentor Sync | [project_brief.md](docs/project_brief.md), [project_plan_backlog.md](docs/project_plan_backlog.md), [Báo cáo đề tài gốc PDF](report/H%E1%BB%87%20th%E1%BB%91ng%20SCM%20v%C3%A0%20Kho%20v%E1%BA%ADn%20Th%C3%B4ng%20minh%20tr%C3%AAn%20Odoo%20%26%20AI-1.pdf) |
+| 2 | **Đỗ Mạnh Quang** | `domanhquang2006@gmail.com` | `domanhquang2006-ops` | **Architecture (Main)** | Business & Product, Quality & Verification | [architecture.md](docs/architecture.md), [AGENTS.md](AGENTS.md) |
+| 3 | **Lê Trí Kiệt** | `kiet.le205thll@gmail.com` | `kietle205thll-bot` | **Odoo Module, Deployment & Release (Main)** | Business & Product (SRS), Architecture | [business_analysis.md](docs/business_analysis.md), [srs.md](docs/srs.md), [README.md](README.md) |
+| 4 | **Quỳnh Vương Thanh Nhã** | `tnha4209@gmail.com` | `tnha4209-cmyk` | **Quality & Verification (Main)** | Business & Product, Test Automation | [tester.md](docs/tester.md) |
+| 5 | **Trần Vũ Giang Anh** | `teiusoa@gmail.com` | *(cập nhật khi push commit đầu tiên)* | **Technical Research & AI/Odoo Co-Dev (Main)** | Business & Product, Quality & Verification | [odoo_research.md](docs/odoo_research.md), [ai_research.md](docs/ai_research.md), [feasibility_poc.md](docs/feasibility_poc.md) |
+
+> **Quy tắc Git (Slide 4 — D3):** Mọi thành viên phải có lịch sử commit rõ ràng trên repository chung; làm việc trên nhánh riêng (`docs/*`, `feat/*`, `fix/*`) và mở Pull Request để thành viên khác duyệt trước khi merge vào `main`.
 
 ---
 
@@ -59,7 +61,8 @@ SGS/
     ├── odoo_research.md                   # Nghiên cứu mở rộng Odoo 19 cho Phase 2 (Purchase/Sales/Barcode/FIFO-AVCO)
     ├── ai_research.md                     # Nghiên cứu Google Gemini & xAI Grok API, Prompt & Failure Modes
     ├── feasibility_poc.md                 # Kế hoạch & bằng chứng thử nghiệm POC trước Session 5
-    └── project_plan_backlog.md            # Lộ trình & Backlog chi tiết Session 5–19
+    ├── project_plan_backlog.md            # Lộ trình 7 tuần (9h/tuần/người) & Backlog Jira chi tiết (S5–S19)
+    └── jira_backlog_sgs.csv               # File CSV chuẩn để import thẳng Backlog lên Jira
 ```
 
 *(Thư mục `odoo_addons/sgs/` sẽ được khởi tạo khi bắt đầu lập trình ở Session 5 theo đúng nguyên tắc trong `architecture.md` và `tester.md`.)*
