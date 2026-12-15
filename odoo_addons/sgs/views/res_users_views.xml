@@ -1,0 +1,17 @@
+<odoo>
+    <record id="view_users_form_sgs" model="ir.ui.view">
+        <field name="name">res.users.form.sgs</field>
+        <field name="model">res.users</field>
+        <field name="inherit_id" ref="base.view_users_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='access_rights']" position="inside">
+                <group name="sgs_warehouses" string="SGS"
+                       groups="base.group_erp_manager" invisible="share">
+                    <field name="allowed_warehouse_ids" widget="many2many_tags"
+                           domain="[('company_id', 'in', company_ids), ('active', '=', True)]"
+                           options="{'no_create': True, 'no_open': True}"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>
