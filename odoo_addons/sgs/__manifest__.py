@@ -6,6 +6,10 @@
         "security/sgs_groups.xml",
         "views/res_users_views.xml",
     ],
+    "demo": [
+        "demo/warehouse_demo.xml",
+        "demo/product_demo.xml",
+    ],
     "installable": True,
     "application": True,
 }

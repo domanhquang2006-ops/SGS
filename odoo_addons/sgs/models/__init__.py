@@ -1,1 +1,1 @@
-from . import res_users
+from . import product_product, res_users

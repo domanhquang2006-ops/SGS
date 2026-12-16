@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Odoo 19 Community storable products use type='consu' + is_storable=True -->
+        <record id="product_sku_std_01" model="product.product">
+            <field name="name">SGS Sữa Tươi Hộp 1L</field>
+            <field name="default_code">SKU-STD-01</field>
+            <field name="barcode">8936000001011</field>
+            <field name="type">consu</field>
+            <field name="is_storable" eval="True"/>
+            <field name="uom_id" ref="uom.product_uom_unit"/>
+        </record>
+
+        <record id="product_sku_dup_01" model="product.product">
+            <field name="name">SGS Nước Khoáng 500ml</field>
+            <field name="default_code">SKU-DUP-01</field>
+            <field name="barcode">8936000001028</field>
+            <field name="type">consu</field>
+            <field name="is_storable" eval="True"/>
+            <field name="uom_id" ref="uom.product_uom_unit"/>
+        </record>
+
+        <record id="product_sku_dup_02" model="product.product">
+            <field name="name">SGS Nước Khoáng 1500ml</field>
+            <field name="default_code">SKU-DUP-02</field>
+            <field name="barcode">8936000001035</field>
+            <field name="type">consu</field>
+            <field name="is_storable" eval="True"/>
+            <field name="uom_id" ref="uom.product_uom_unit"/>
+        </record>
+
+        <record id="product_sku_no_stock" model="product.product">
+            <field name="name">SGS Trà Xanh Chai 350ml</field>
+            <field name="default_code">SKU-NO-STOCK</field>
+            <field name="barcode">8936000001042</field>
+            <field name="type">consu</field>
+            <field name="is_storable" eval="True"/>
+            <field name="uom_id" ref="uom.product_uom_unit"/>
+        </record>
+
+        <record id="product_sku_neg_stock" model="product.product">
+            <field name="name">SGS Cà Phê Lon 240ml</field>
+            <field name="default_code">SKU-NEG-STOCK</field>
+            <field name="barcode">8936000001059</field>
+            <field name="type">consu</field>
+            <field name="is_storable" eval="True"/>
+            <field name="uom_id" ref="uom.product_uom_unit"/>
+        </record>
+
+        <record id="product_sku_shared" model="product.product">
+            <field name="name">SGS Sản Phẩm Dùng Chung Công Ty</field>
+            <field name="default_code">SKU-SHARED</field>
+            <field name="barcode">8936000001066</field>
+            <field name="type">consu</field>
+            <field name="is_storable" eval="True"/>
+            <field name="company_id" eval="False"/>
+            <field name="uom_id" ref="uom.product_uom_unit"/>
+        </record>
+
+        <function model="product.product" name="_sgs_setup_mvp_demo_stock"/>
+    </data>
+</odoo>
