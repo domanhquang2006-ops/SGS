@@ -28,6 +28,7 @@ ALLOWED_MVP_TOOLS = frozenset({
 
 MAX_MESSAGE_LEN = 2000
 MAX_QUERY_LEN = 120
+MAX_FIND_LIMIT = 20
 MAX_HISTORY_TURNS = 10
 MAX_TOOL_ROUNDS = 4
 
@@ -93,7 +94,7 @@ def _validate_tool_arguments(tool_name: str, args: Any) -> dict[str, Any]:
         raise SgsContractError("INVALID_INPUT", "Tham số công cụ không đúng định dạng JSON object.")
 
     if tool_name == "find_products":
-        allowed_keys = {"query"}
+        allowed_keys = {"query", "limit"}
         if set(args.keys()) - allowed_keys:
             raise SgsContractError("INVALID_INPUT", "Tham số thừa không hợp lệ cho find_products.")
         query = args.get("query")
@@ -102,7 +103,16 @@ def _validate_tool_arguments(tool_name: str, args: Any) -> dict[str, Any]:
         q_clean = query.strip()
         if len(q_clean) > MAX_QUERY_LEN:
             raise SgsContractError("INVALID_INPUT", f"Từ khóa tìm kiếm quá dài (tối đa {MAX_QUERY_LEN} ký tự).")
-        return {"query": q_clean}
+        clean: dict[str, Any] = {"query": q_clean}
+        if "limit" in args and args["limit"] is not None:
+            limit = args["limit"]
+            if not _is_strict_pos_int(limit) or limit > MAX_FIND_LIMIT:
+                raise SgsContractError(
+                    "INVALID_INPUT",
+                    f"Tham số limit phải là số nguyên dương từ 1 đến {MAX_FIND_LIMIT}.",
+                )
+            clean["limit"] = limit
+        return clean
 
     if tool_name == "get_stock_summary":
         allowed_keys = {"product_id", "warehouse_id"}
@@ -205,6 +215,13 @@ class ChatOrchestrator:
     def _ensure_chat_access(self) -> None:
         self.env.user._sgs_check_chat_access()
 
+    def _allowed_tools_for_user(self) -> list[str]:
+        """Expose only tools permitted for the current user's SGS role (ai_research.md §4, architecture.md §18.8)."""
+        tools = ["find_products", "get_stock_summary"]
+        if self.env.user.has_group("sgs.group_sgs_transfer_approver"):
+            tools.append("prepare_transfer_draft")
+        return sorted(tools)
+
     def _get_adapter(self):
         if self.ai_adapter is not None:
             return self.ai_adapter
@@ -218,6 +235,15 @@ class ChatOrchestrator:
 
     def _dispatch_tool(self, tool_name: str, raw_args: Any, correlation_id: str) -> dict[str, Any]:
         clean_args = _validate_tool_arguments(tool_name, raw_args)
+        # Defense-in-depth server-side permission checks before calling any tool (SRS FR-AUTH-002 / TC-SGS-006 / TC-SGS-017)
+        if tool_name == "get_stock_summary":
+            self.env.user._sgs_check_warehouse_access(clean_args["warehouse_id"])
+        elif tool_name == "prepare_transfer_draft":
+            self.env.user._sgs_check_transfer_access(
+                clean_args["source_warehouse_id"],
+                clean_args["destination_warehouse_id"],
+            )
+
         dispatcher = self.tool_dispatcher or _resolve_default_tool_dispatcher(self.env)
         if dispatcher is None:
             raise SgsContractError(
@@ -276,7 +302,7 @@ class ChatOrchestrator:
                 try:
                     ai_resp = adapter.chat(
                         messages=messages,
-                        allowed_tools=sorted(ALLOWED_MVP_TOOLS),
+                        allowed_tools=self._allowed_tools_for_user(),
                         correlation_id=cid,
                     )
                 except SgsContractError:
@@ -408,6 +434,8 @@ class ChatOrchestrator:
         cid = correlation_id or _new_correlation_id()
         try:
             self._ensure_chat_access()
+            if action == "confirm" and not self.env.user.has_group("sgs.group_sgs_transfer_approver"):
+                raise AccessError(self.env._("Transfer approval access denied."))
         except AccessError:
             return make_envelope(
                 "error",
@@ -434,10 +462,17 @@ class ChatOrchestrator:
                     )
                 service = self.env["sgs.transfer.proposal"]
 
-            method_name = "sgs_confirm_proposal" if action == "confirm" else "sgs_cancel_proposal"
-            if not hasattr(service, method_name):
-                method_name = "action_confirm_proposal" if action == "confirm" else "action_cancel_proposal"
-            fn = getattr(service, method_name, None)
+            method_candidates = {
+                "confirm": ("sgs_confirm_proposal", "action_confirm_proposal"),
+                "cancel": ("sgs_cancel_proposal", "action_cancel_proposal"),
+                "status": ("sgs_get_proposal_status", "get_proposal_status"),
+            }[action]
+            fn = None
+            for cand in method_candidates:
+                attr = getattr(service, cand, None)
+                if callable(attr):
+                    fn = attr
+                    break
             if not callable(fn):
                 raise SgsContractError("OPERATION_FAILED", "Hàm xử lý đề xuất chưa sẵn sàng trên máy chủ.")
 
@@ -450,10 +485,15 @@ class ChatOrchestrator:
                     message=str(result.get("message") or ""),
                     correlation_id=cid,
                 )
+            default_messages = {
+                "confirm": "Đã xác nhận tạo phiếu điều chuyển nháp.",
+                "cancel": "Đã hủy đề xuất.",
+                "status": "Đã tra cứu trạng thái đề xuất.",
+            }
             return make_envelope(
                 "ok",
                 data=result if isinstance(result, dict) else {"proposal_id": proposal_id},
-                message="Đã xác nhận tạo phiếu điều chuyển nháp." if action == "confirm" else "Đã hủy đề xuất.",
+                message=default_messages[action],
                 correlation_id=cid,
             )
         except SgsContractError as exc:
@@ -497,3 +537,6 @@ class ChatOrchestrator:
 
     def cancel_proposal(self, proposal_id: Any, correlation_id: str | None = None) -> dict[str, Any]:
         return self._call_proposal_action("cancel", proposal_id, correlation_id=correlation_id)
+
+    def get_proposal_status(self, proposal_id: Any, correlation_id: str | None = None) -> dict[str, Any]:
+        return self._call_proposal_action("status", proposal_id, correlation_id=correlation_id)

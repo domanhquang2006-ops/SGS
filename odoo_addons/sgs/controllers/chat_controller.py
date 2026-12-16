@@ -41,3 +41,15 @@ class SgsChatController(http.Controller):
             )
         orchestrator = ChatOrchestrator(request.env)
         return orchestrator.cancel_proposal(proposal_id=proposal_id)
+
+    @http.route("/sgs/proposal/status", type="jsonrpc", auth="user", methods=["POST"])
+    def proposal_status(self, proposal_id=None, **extra):
+        # architecture.md §20.7 / TC-SGS-020: read-only status recovery after lost response
+        if extra:
+            return make_envelope(
+                "error",
+                error_code="INVALID_INPUT",
+                message="Chỉ được gửi proposal_id khi tra cứu trạng thái đề xuất.",
+            )
+        orchestrator = ChatOrchestrator(request.env)
+        return orchestrator.get_proposal_status(proposal_id=proposal_id)

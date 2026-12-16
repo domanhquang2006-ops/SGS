@@ -27,12 +27,19 @@ class _ScriptedAIAdapter:
 
 
 class _FakeProposalService:
-    def __init__(self):
+    def __init__(self, confirm_response=None, status_response=None):
         self.confirmed_ids = []
         self.cancelled_ids = []
+        self.status_ids = []
+        self._confirm_response = confirm_response
+        self._status_response = status_response
 
     def sgs_confirm_proposal(self, proposal_id):
         self.confirmed_ids.append(proposal_id)
+        if self._confirm_response is not None:
+            if isinstance(self._confirm_response, Exception):
+                raise self._confirm_response
+            return self._confirm_response
         return {
             "status": "ok",
             "data": {
@@ -50,6 +57,22 @@ class _FakeProposalService:
             "status": "ok",
             "data": {"proposal_id": proposal_id, "state": "cancelled"},
             "message": "Đã hủy đề xuất điều chuyển.",
+        }
+
+    def sgs_get_proposal_status(self, proposal_id):
+        self.status_ids.append(proposal_id)
+        if self._status_response is not None:
+            return self._status_response
+        return {
+            "status": "ok",
+            "data": {
+                "proposal_id": proposal_id,
+                "state": "confirmed",
+                "picking_id": 501,
+                "picking_name": "WHA/INT/00001",
+                "picking_state": "draft",
+            },
+            "message": "Đề xuất đã được xác nhận tạo phiếu nháp.",
         }
 
 
@@ -75,6 +98,15 @@ class TestSgsChatControllerE2E(TransactionCase):
             company_ids=[Command.set([company.id])],
         )
         cls.chat_user.write({"allowed_warehouse_ids": [Command.set([cls.wh_a.id])]})
+
+        cls.manager_user = new_test_user(
+            cls.env,
+            login="sgs_e2e_manager_user",
+            groups="stock.group_stock_user,sgs.group_sgs_transfer_approver",
+            company_id=company.id,
+            company_ids=[Command.set([company.id])],
+        )
+        cls.manager_user.write({"allowed_warehouse_ids": [Command.set([cls.wh_a.id, cls.wh_b.id])]})
 
         cls.no_chat_user = new_test_user(
             cls.env,
@@ -108,7 +140,7 @@ class TestSgsChatControllerE2E(TransactionCase):
         self.assertEqual(empty["status"], "error")
         self.assertEqual(empty["error_code"], "INVALID_INPUT")
 
-        bad_pid = orch.confirm_proposal("1")
+        bad_pid = ChatOrchestrator(self._env_for(self.manager_user)).confirm_proposal("1")
         self.assertEqual(bad_pid["error_code"], "INVALID_INPUT")
 
         res = orch.handle_chat_message(
@@ -232,13 +264,14 @@ class TestSgsChatControllerE2E(TransactionCase):
 
         fake_proposal = _FakeProposalService()
         orch = ChatOrchestrator(
-            self._env_for(self.chat_user),
+            self._env_for(self.manager_user),
             ai_adapter=adapter,
             tool_dispatcher=fake_dispatcher,
             proposal_service=fake_proposal,
         )
         chat_res = orch.handle_chat_message("Chuyển 5 SKU-STD-01 từ WH-A sang WH-B")
         self.assertEqual(chat_res["status"], "ok")
+        self.assertIn("prepare_transfer_draft", adapter.calls[0]["allowed_tools"])
         self.assertTrue(chat_res["data"]["proposal"]["confirmation_required"])
         self.assertEqual(chat_res["data"]["proposal"]["proposal_id"], 77)
         # Human-in-the-loop: preparing a proposal creates ZERO stock.picking
@@ -252,6 +285,124 @@ class TestSgsChatControllerE2E(TransactionCase):
         cancel_res = orch.cancel_proposal(77)
         self.assertEqual(cancel_res["status"], "ok")
         self.assertEqual(fake_proposal.cancelled_ids, [77])
+
+    def test_tc_sgs_006_cross_warehouse_blocked_and_role_tools_filtered(self):
+        """TC-SGS-006 + ai_research.md §4: Staff A only gets read tools & is blocked from WH-B before tool dispatch."""
+        dispatched = []
+        adapter = _ScriptedAIAdapter(
+            [
+                {
+                    "tool_calls": [
+                        {
+                            "name": "get_stock_summary",
+                            "arguments": {"product_id": 101, "warehouse_id": self.wh_b.id},
+                        }
+                    ]
+                }
+            ]
+        )
+        orch = ChatOrchestrator(
+            self._env_for(self.chat_user),
+            ai_adapter=adapter,
+            tool_dispatcher=lambda *a: dispatched.append(a),
+        )
+        res = orch.handle_chat_message("Xem tồn kho SKU-STD-01 tại WH-B")
+        self.assertEqual(res["status"], "error")
+        self.assertEqual(res["error_code"], "ACCESS_DENIED")
+        self.assertEqual(dispatched, [])
+        self.assertEqual(adapter.calls[0]["allowed_tools"], ["find_products", "get_stock_summary"])
+
+    def test_tc_sgs_017_missing_approver_group_blocked_from_transfer_and_confirm(self):
+        """TC-SGS-017: Inventory User without group_sgs_transfer_approver is denied transfer tool & confirm."""
+        dispatched = []
+        adapter = _ScriptedAIAdapter(
+            [
+                {
+                    "tool_calls": [
+                        {
+                            "name": "prepare_transfer_draft",
+                            "arguments": {
+                                "product_id": 101,
+                                "source_warehouse_id": self.wh_a.id,
+                                "destination_warehouse_id": self.wh_b.id,
+                                "quantity": 3,
+                            },
+                        }
+                    ]
+                }
+            ]
+        )
+        fake_proposal = _FakeProposalService()
+        orch = ChatOrchestrator(
+            self._env_for(self.chat_user),
+            ai_adapter=adapter,
+            tool_dispatcher=lambda *a: dispatched.append(a),
+            proposal_service=fake_proposal,
+        )
+        res = orch.handle_chat_message("Điều chuyển 3 SKU-STD-01 sang WH-B")
+        self.assertEqual(res["status"], "error")
+        self.assertEqual(res["error_code"], "ACCESS_DENIED")
+        self.assertEqual(dispatched, [])
+
+        conf = orch.confirm_proposal(77)
+        self.assertEqual(conf["status"], "error")
+        self.assertEqual(conf["error_code"], "ACCESS_DENIED")
+        self.assertEqual(fake_proposal.confirmed_ids, [])
+
+    def test_find_products_optional_limit_validation(self):
+        """tester.md §8.1 + ai_research.md §3.2: find_products accepts optional limit 1..20 and rejects invalid limit."""
+        received_args = []
+        adapter = _ScriptedAIAdapter(
+            [
+                {"tool_calls": [{"name": "find_products", "arguments": {"query": "SKU-STD-01", "limit": 5}}]},
+                {"reply": "Tìm thấy SKU-STD-01."},
+            ]
+        )
+
+        def fake_dispatcher(tool_name, args, cid):
+            received_args.append(args)
+            return {"status": "ok", "data": [{"product_id": 101, "code": "SKU-STD-01"}]}
+
+        orch = ChatOrchestrator(
+            self._env_for(self.chat_user),
+            ai_adapter=adapter,
+            tool_dispatcher=fake_dispatcher,
+        )
+        ok_res = orch.handle_chat_message("Tìm SKU-STD-01 tối đa 5 kết quả")
+        self.assertEqual(ok_res["status"], "ok")
+        self.assertEqual(received_args, [{"query": "SKU-STD-01", "limit": 5}])
+
+        bad_adapter = _ScriptedAIAdapter(
+            [{"tool_calls": [{"name": "find_products", "arguments": {"query": "SKU", "limit": 99}}]}]
+        )
+        bad_orch = ChatOrchestrator(
+            self._env_for(self.chat_user),
+            ai_adapter=bad_adapter,
+            tool_dispatcher=fake_dispatcher,
+        )
+        bad_res = bad_orch.handle_chat_message("Tìm tất cả SKU")
+        self.assertEqual(bad_res["status"], "error")
+        self.assertEqual(bad_res["error_code"], "INVALID_INPUT")
+
+    def test_tc_sgs_011_020_proposal_errors_and_status_recovery(self):
+        """TC-SGS-011 & TC-SGS-020: Propagate PROPOSAL_EXPIRED/PROPOSAL_CANCELLED and support read-only status recovery."""
+        expired_service = _FakeProposalService(
+            confirm_response={
+                "status": "error",
+                "error_code": "PROPOSAL_EXPIRED",
+                "message": "Đề xuất đã quá hạn 10 phút.",
+            }
+        )
+        orch = ChatOrchestrator(self._env_for(self.manager_user), proposal_service=expired_service)
+        exp_res = orch.confirm_proposal(88)
+        self.assertEqual(exp_res["status"], "error")
+        self.assertEqual(exp_res["error_code"], "PROPOSAL_EXPIRED")
+
+        # Status recovery returns existing draft picking without triggering confirm again
+        status_res = orch.get_proposal_status(88)
+        self.assertEqual(status_res["status"], "ok")
+        self.assertEqual(status_res["data"]["picking_state"], "draft")
+        self.assertEqual(expired_service.status_ids, [88])
 
     def test_prompt_injection_blocks_unauthorized_tool_and_extra_args(self):
         dispatched = []
@@ -333,6 +484,10 @@ class TestSgsChatControllerE2E(TransactionCase):
 
     def test_controller_rejects_extra_override_fields(self):
         ctrl = SgsChatController()
+        res_chat = ctrl.chat_send(message="Xin chào", user_id=1, company_id=99)
+        self.assertEqual(res_chat["status"], "error")
+        self.assertEqual(res_chat["error_code"], "INVALID_INPUT")
+
         res = ctrl.proposal_confirm(proposal_id=10, quantity=999, state="done")
         self.assertEqual(res["status"], "error")
         self.assertEqual(res["error_code"], "INVALID_INPUT")
@@ -340,3 +495,7 @@ class TestSgsChatControllerE2E(TransactionCase):
         res_cancel = ctrl.proposal_cancel(proposal_id=10, force=True)
         self.assertEqual(res_cancel["status"], "error")
         self.assertEqual(res_cancel["error_code"], "INVALID_INPUT")
+
+        res_status = ctrl.proposal_status(proposal_id=10, bypass_owner=True)
+        self.assertEqual(res_status["status"], "error")
+        self.assertEqual(res_status["error_code"], "INVALID_INPUT")
