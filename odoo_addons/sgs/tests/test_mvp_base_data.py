@@ -92,6 +92,60 @@ class TestSgsMvpBaseData(TransactionCase):
         with self.assertRaises(ValidationError):
             p_arch.write({"active": True})
 
+        # Multiple active products with empty/whitespace barcode must be allowed
+        p_blank1 = Product.create(
+            {
+                "name": "SGS No Barcode 1",
+                "default_code": "SGS-NOBC-1",
+                "barcode": "   ",
+                "type": "consu",
+                "is_storable": True,
+            }
+        )
+        p_blank2 = Product.create(
+            {
+                "name": "SGS No Barcode 2",
+                "default_code": "SGS-NOBC-2",
+                "barcode": False,
+                "type": "consu",
+                "is_storable": True,
+            }
+        )
+        self.assertFalse(p_blank1.barcode)
+        self.assertFalse(p_blank2.barcode)
+
+    def test_tc_sgs_014_variant_isolation_and_archived_sku(self):
+        """TC-SGS-014 + tester.md §11.3/§11.4: Two variants under one template keep separate stock; SKU-ARCHIVED exists."""
+        wh_a = self.env.ref("sgs.warehouse_wh_a", raise_if_not_found=False)
+        var_tmpl = self.env.ref("sgs.product_tmpl_sgs_variant_pair", raise_if_not_found=False)
+        sku_archived = self.env.ref("sgs.product_sku_archived", raise_if_not_found=False)
+        if not (wh_a and var_tmpl and sku_archived):
+            # Fallback check on --without-demo DBs
+            attr = self.env["product.attribute"].create({"name": "SGS Test Attr", "create_variant": "always"})
+            vals = self.env["product.attribute.value"].create(
+                [{"name": "V1", "attribute_id": attr.id}, {"name": "V2", "attribute_id": attr.id}]
+            )
+            tmpl = self.env["product.template"].create(
+                {
+                    "name": "SGS Test Variant Pair",
+                    "type": "consu",
+                    "is_storable": True,
+                    "attribute_line_ids": [Command.create({"attribute_id": attr.id, "value_ids": [Command.set(vals.ids)]})],
+                }
+            )
+            self.assertEqual(len(tmpl.product_variant_ids), 2)
+            return
+
+        self.assertFalse(sku_archived.active)
+        self.assertEqual(sku_archived.default_code, "SKU-ARCHIVED")
+
+        variants = var_tmpl.product_variant_ids.sorted("id")
+        self.assertEqual(len(variants), 2)
+        self.assertEqual(variants[0].product_tmpl_id, variants[1].product_tmpl_id)
+        self.assertNotEqual(variants[0].id, variants[1].id)
+        self.assertEqual(self._stock_totals(variants[0], wh_a), (10.0, 0.0, 10.0))
+        self.assertEqual(self._stock_totals(variants[1], wh_a), (4.0, 0.0, 4.0))
+
     def test_tc_sgs_023_two_mvp_warehouses_and_stock_isolation(self):
         """TC-SGS-023 + tester.md §11.4: Separate WH-A/WH-B lot_stock_id trees and exact 20/5/15 stock matrix."""
         wh_a = self.env.ref("sgs.warehouse_wh_a", raise_if_not_found=False)

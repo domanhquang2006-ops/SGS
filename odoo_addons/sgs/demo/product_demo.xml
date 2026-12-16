@@ -57,6 +57,45 @@
             <field name="uom_id" ref="uom.product_uom_unit"/>
         </record>
 
+        <record id="product_sku_archived" model="product.product">
+            <field name="name">SGS Sản Phẩm Đã Lưu Trữ</field>
+            <field name="default_code">SKU-ARCHIVED</field>
+            <field name="barcode">8936000001073</field>
+            <field name="type">consu</field>
+            <field name="is_storable" eval="True"/>
+            <field name="active" eval="False"/>
+            <field name="uom_id" ref="uom.product_uom_unit"/>
+        </record>
+
+        <!-- Two variants sharing one product.template (tester.md §11.4 / TC-SGS-014) -->
+        <record id="product_attr_sgs_size" model="product.attribute">
+            <field name="name">SGS Kích Cỡ</field>
+            <field name="create_variant">always</field>
+        </record>
+
+        <record id="product_attr_val_sgs_s" model="product.attribute.value">
+            <field name="name">S</field>
+            <field name="attribute_id" ref="product_attr_sgs_size"/>
+        </record>
+
+        <record id="product_attr_val_sgs_l" model="product.attribute.value">
+            <field name="name">L</field>
+            <field name="attribute_id" ref="product_attr_sgs_size"/>
+        </record>
+
+        <record id="product_tmpl_sgs_variant_pair" model="product.template">
+            <field name="name">SGS Thùng Đóng Gói</field>
+            <field name="type">consu</field>
+            <field name="is_storable" eval="True"/>
+            <field name="uom_id" ref="uom.product_uom_unit"/>
+            <field name="attribute_line_ids" eval="[
+                (0, 0, {
+                    'attribute_id': ref('product_attr_sgs_size'),
+                    'value_ids': [(6, 0, [ref('product_attr_val_sgs_s'), ref('product_attr_val_sgs_l')])]
+                })
+            ]"/>
+        </record>
+
         <function model="product.product" name="_sgs_setup_mvp_demo_stock"/>
     </data>
 </odoo>

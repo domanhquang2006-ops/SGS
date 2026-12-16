@@ -192,6 +192,16 @@ class ProductProduct(models.Model):
             out_picking.action_confirm()
             out_picking.with_context(skip_backorder=True).button_validate()
 
+        # Seed distinct stock for two variants sharing one product.template (tester.md §11.4 / TC-SGS-014)
+        var_tmpl = self.env.ref("sgs.product_tmpl_sgs_variant_pair", raise_if_not_found=False)
+        if var_tmpl and len(var_tmpl.product_variant_ids) >= 2:
+            variants = var_tmpl.product_variant_ids.sorted("id")
+            v1, v2 = variants[0], variants[1]
+            v1.write({"default_code": "SKU-VAR-S", "barcode": "8936000001080"})
+            v2.write({"default_code": "SKU-VAR-L", "barcode": "8936000001097"})
+            _apply_inventory(v1, wh_a.lot_stock_id, 10.0)
+            _apply_inventory(v2, wh_a.lot_stock_id, 4.0)
+
         # Assign demo warehouses to demo users if present
         staff_a = self.env.ref("sgs.user_sgs_demo_staff_a", raise_if_not_found=False)
         staff_b = self.env.ref("sgs.user_sgs_demo_staff_b", raise_if_not_found=False)
