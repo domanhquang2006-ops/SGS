@@ -3,6 +3,7 @@
 > **Nhóm thực hiện:** **SGSiverTeam** (5 thành viên — xem [README.md](../README.md))  
 > **Owner:** Lê Duy Khánh — Team Leader & Business/Product (Main)  
 > **Nguồn định hướng:** [Báo cáo đề tài gốc PDF](../report/H%E1%BB%87%20th%E1%BB%91ng%20SCM%20v%C3%A0%20Kho%20v%E1%BA%ADn%20Th%C3%B4ng%20minh%20tr%C3%AAn%20Odoo%20%26%20AI-1.pdf) · Bộ hướng dẫn D3 AntKing × ITC (Slide 7 & Slide 8)
+> **Bản phát triển ngày 17/12/2026** — Đã chạy [Dashboard và Trợ lý SGS](sgs-integration.md) trên Odoo 19 với dữ liệu kho. Phần AI và đề xuất điều chuyển là mục tiêu tích hợp kế tiếp.
 
 ---
 

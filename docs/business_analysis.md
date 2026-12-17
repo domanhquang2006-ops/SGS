@@ -86,51 +86,63 @@
 
 ## 4. Sơ đồ Swimlane Quy trình Nghiệp vụ (Slide 10)
 
-### 4.1. Swimlane Luồng Chatbot Tra cứu & Đề xuất Điều chuyển nháp (`Phase 1 — MVP`)
+### 4.1. Tra cứu và đề xuất điều chuyển nháp
+
+**C.1 đang chạy.** Người có quyền mở SGS → Tổng quan → Trợ lý SGS. Nhập mã hoặc tên để xem từng kho được cấp. Nếu có nhiều kết quả, nhập mã cụ thể. Chat tra cứu lại toàn bộ kho được phép mỗi lượt, kể cả khi bảng bên trái đang lọc một kho. [Xem luồng đọc, bộ lọc và giới hạn dữ liệu](sgs-integration.md).
+
+**Mục tiêu tích hợp AI.** Giao diện không nhận kết quả trực tiếp từ nhà cung cấp. Máy chủ kiểm tra quyền, dùng dữ liệu Odoo và chuẩn hóa phản hồi trước khi gửi về.
 
 ```mermaid
 sequenceDiagram
-    autonumber
-    actor User as Người dùng Odoo
-    participant UI as Giao diện Chat (Odoo)
-    participant Srv as Máy chủ SGS (Odoo Controller/Service)
-    participant AI as Gemini / Grok API (Untrusted)
-    participant ORM as Odoo ORM + Access Control
-
-    User->>UI: 1. Nhập câu hỏi / yêu cầu chuyển hàng
-    UI->>Srv: 2. Gửi message + session (xác thực phiên Odoo)
-    Srv->>AI: 3. Gửi ngữ cảnh tối thiểu + Tool Schema
-
-    alt Lỗi mạng / Timeout / Sai cấu hình AI
-        AI-->>Srv: Lỗi / Timeout
-        Srv-->>UI: Chuyển Fallback Provider hoặc báo lỗi an toàn
-    else AI trả về Tool Call (find_products / get_stock_summary)
-        AI-->>Srv: 4. Đề xuất gọi tool + tham số
-        Srv->>Srv: 5. Kiểm tra tên tool cho phép & validate tham số
-        Srv->>ORM: 6. Truy vấn bằng env.user (không sudo)
-        alt Thiếu quyền kho hoặc Không tìm thấy SKU
-            ORM-->>Srv: AccessError / Kết quả rỗng
-            Srv-->>UI: Từ chối rõ ràng hoặc hỏi lại SKU/kho
-        else Hợp lệ
-            ORM-->>Srv: Trả tồn thực tế, giữ chỗ, khả dụng
-            Srv->>AI: Trả kết quả công cụ
-            AI-->>UI: Hiển thị số liệu kèm đơn vị tính & phạm vi kho
-            opt Người dùng yêu cầu lập phiếu điều chuyển nháp
-                Srv->>ORM: Kiểm tra lại quyền nguồn/đích & tuyến
-                Srv-->>UI: 7. Tạo sgs.transfer.proposal + hiện nút Xác nhận / Hủy
-                alt Người dùng Hủy hoặc quá 10 phút
-                    User->>UI: 8a. Bấm Hủy
-                    Srv-->>UI: Đánh dấu Đã hủy / Hết hiệu lực, không tạo picking
-                else Người dùng Xác nhận
-                    User->>UI: 8b. Bấm Xác nhận
-                    Srv->>ORM: 9. Kiểm tra quyền lại + chống trùng -> tạo picking draft
-                    ORM-->>Srv: Mã phiếu draft + link mở phiếu
-                    Srv-->>UI: 10. Trả mã phiếu & trạng thái thực tế
-                end
-            end
-        end
+    actor U as Người dùng
+    participant UI as Chat và SGS Service
+    participant S as Odoo SGS
+    participant AI as Nhà cung cấp AI
+    participant ORM as Nghiệp vụ kho
+    U->>UI: Hỏi tồn hoặc yêu cầu điều chuyển
+    UI->>S: chat.send với nội dung và lịch sử giới hạn
+    S->>AI: Ngữ cảnh tối thiểu và công cụ theo quyền
+    AI-->>S: Đề nghị gọi công cụ
+    S->>S: Kiểm tra danh sách cho phép và tham số
+    alt Thiếu quyền hoặc công cụ không hợp lệ
+        S-->>UI: Từ chối an toàn
+    else Thiếu dữ liệu hoặc trùng tên
+        S-->>UI: needs_input để người dùng chọn lại
+    else Đủ điều kiện
+        S->>ORM: Tra cứu hoặc chuẩn bị đề xuất theo người dùng
+        ORM-->>S: Số liệu hoặc đề xuất chưa tạo phiếu
+        S-->>UI: Kết quả đã kiểm tra kèm mã đối chiếu
     end
 ```
+
+**Mục tiêu xác nhận của SGS-20.** Chỉ nút do người dùng bấm mới có thể tạo yêu cầu xác nhận. AI không có công cụ xác nhận. Khi mất kết nối sau khi gửi, tra cứu trạng thái theo mã đề xuất trước khi cho phép thao tác tiếp.
+
+```mermaid
+sequenceDiagram
+    actor U as Người duyệt
+    participant UI as Thẻ đề xuất
+    participant S as SGS Service
+    participant O as Odoo
+    U->>UI: Kiểm tra hàng, số lượng, đơn vị, nguồn, đích, hạn
+    alt Chọn hủy
+        UI->>S: transfer.cancel
+        S->>O: Hủy theo proposal_id
+        O-->>S: Trạng thái, không tạo phiếu
+        S-->>UI: Hiển thị kết quả hủy
+    else Chọn xác nhận
+        UI->>S: transfer.confirm
+        S->>O: Gửi một lần theo proposal_id
+        O->>O: Khóa, kiểm tra chủ sở hữu, công ty, hai kho và hạn
+        alt Hết hạn hoặc mất quyền
+            O-->>S: Từ chối
+        else Đề xuất hợp lệ
+            O-->>S: Kết quả duy nhất và mã phiếu nháp
+        end
+        S-->>UI: Hiển thị kết quả hoặc yêu cầu kiểm tra trạng thái
+    end
+```
+
+Khi nhà cung cấp lỗi, chỉ dùng dự phòng theo cấu hình đã duyệt hoặc báo lỗi an toàn. Không tạo phiếu từ nội dung hội thoại. Hết 10 phút theo giờ máy chủ, cần tạo đề xuất mới. Phiếu nháp chưa làm thay đổi tồn kho.
 
 ### 4.2. Swimlane Chuỗi cung ứng Tổng kho Phân phối B2B (`Phase 2 — Full SCM`)
 

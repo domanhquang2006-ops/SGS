@@ -1,6 +1,6 @@
 # SGS — Kiến trúc giải pháp và thiết kế tích hợp AI
 
-Trạng thái: Bản nháp thiết kế, chờ nhóm rà soát.
+Trạng thái ngày 17/12/2026 — C.1 chạy cục bộ. Các phần tích hợp AI và xác nhận phiếu mô tả đích của MVP.
 Vai trò phụ trách: Solution Architect — Kiến trúc sư giải pháp.
 
 ## 1. Mục tiêu tài liệu
@@ -12,7 +12,7 @@ Tài liệu giúp người phát triển xác định vị trí triển khai ch�
 người kiểm thử xác định các tình huống cần kiểm tra và nhóm thống nhất
 những quyết định kỹ thuật.
 
-Đây là thiết kế đề xuất, chưa phải mô tả một hệ thống đã triển khai.
+Đọc [sơ đồ vận hành C.1 và hướng dẫn ghép tính năng](sgs-integration.md) trước khi sửa mã. Mục 17 ghi cây hiện tại, mục 19 ghi ràng buộc Odoo, mục 20 mô tả hợp đồng cần kiểm tra khi ghép các nhánh.
 
 ## 2. Nguồn và trạng thái xác minh
 
@@ -26,7 +26,7 @@ Nguồn đề tài:
 | Kiến trúc dữ liệu, cầu nối và dịch vụ AI | Trang 8 | Đã xác minh trong đề tài |
 | Dự báo, Copilot, đánh giá nhà cung cấp, phát hiện bất thường | Trang 9 | Đã xác minh trong đề tài |
 | Bốn nhóm người dùng trực tiếp | Trang 12 | Đã xác minh trong đề tài |
-| Khả năng cài đặt và vận hành trên Odoo Community | Chưa có bằng chứng chạy | Chưa kiểm tra |
+| Cài và nâng cấp SGS trên Odoo 19 Community | Docker, 14/14 bài Python mỗi lượt, 24/24 HOOT trên Chrome | Đã chạy cục bộ, chưa nghiệm thu trên 5 máy |
 | Hiệu năng và hiệu quả kinh doanh | Chưa có kết quả đo của SGS | Chưa kiểm tra |
 
 Các số liệu hiệu quả trong đề tài không được xem là kết quả của SGS
@@ -66,7 +66,9 @@ Các năng lực AI gồm:
 Nhóm cần xác nhận chức năng của phiên bản đầu tiên. Tài liệu này giữ
 đầy đủ định hướng đề tài, chưa tự phân loại chức năng thành ngoài phạm vi.
 
-## 5. Kiến trúc thành phần đề xuất
+## 5. Kiến trúc thành phần
+
+C.1 chạy trong một addon `sgs`. Dashboard và Chat cùng gọi dịch vụ `sgs` trong trình duyệt. Bộ đăng ký ánh xạ tên tính năng sang đường dẫn và hợp đồng. Odoo xác thực, áp quyền và đọc tồn. Bảng dưới mô tả đích mở rộng, gồm cả dịch vụ AI và kho tài liệu chưa nối vào C.1.
 
 | Thành phần | Trách nhiệm |
 | --- | --- |
@@ -202,7 +204,7 @@ mã tương quan; hạn chế ghi nội dung hội thoại và dữ liệu nhạ
 
 | Nội dung | Trạng thái và việc cần làm |
 | --- | --- |
-| Odoo 19 Community | Đối chiếu yêu cầu lớp và thử cài mô-đun tùy chỉnh |
+| Odoo 19 Community | Đã cài và nâng cấp C.1 trong Docker. Lặp lại trên 5 máy theo SGS-13 |
 | Barcode, Batch Picking và kế toán | Kiểm tra tính sẵn có, giấy phép và phụ thuộc trên bản dùng |
 | FastAPI | Phương án dịch vụ AI trong đề tài; cần thử kết nối |
 | Celery/Redis | Đánh giá nhu cầu tác vụ nền và cách vận hành |
@@ -212,8 +214,7 @@ mã tương quan; hạn chế ghi nội dung hội thoại và dữ liệu nhạ
 | MCP | Thử một công cụ đọc và một luồng ghi có xác nhận |
 | Lịch triển khai | Đối chiếu kế hoạch 12 tuần trong đề tài với lịch lớp |
 
-Chưa có kết quả thử nghiệm cho các mục trên. Không coi danh sách công
-nghệ trong đề tài là cấu hình đã triển khai.
+Chỉ đưa công nghệ vào cấu hình chạy chung sau khi có bằng chứng thử và nhu cầu cụ thể.
 
 ## 14. Kiểm chứng thiết kế
 
@@ -234,19 +235,11 @@ Kết quả thực thi và bằng chứng sẽ được bổ sung sau khi có th
 
 ## 15. Công việc tiếp theo của Architect
 
-1. Nhận SRS và xác nhận phạm vi phiên bản đầu.
-2. Lập bảng ánh xạ yêu cầu sang thành phần và cách kiểm thử.
-3. Kiểm chứng mô-đun, phiên bản và khả năng của Odoo Community.
-4. Hoàn thiện sơ đồ thành phần và triển khai theo kết quả kiểm chứng.
-5. Chốt hợp đồng công cụ và luồng xác nhận với người phụ trách Odoo/AI.
-6. Hoàn thiện ma trận quyền với người phụ trách nghiệp vụ.
-7. Ghi quyết định kỹ thuật kèm bằng chứng và phương án thay thế.
-
-Các quyết định còn mở:
-
-- Những chức năng nào phải hoàn thành trong phiên bản đầu?
-- Phạm vi MCP và các mô hình AI được yêu cầu đến mức nào?
-- Môi trường, dữ liệu thử và lịch lớp thực tế là gì?
+1. Đối chiếu SGS-13 trên 5 máy và kiểm tra nâng cấp có giữ cả DB lẫn tệp đính kèm.
+2. Ghép dữ liệu thử #19, API #20 và dịch vụ đề xuất #21 trong môi trường biệt lập. Kiểm tra trạng thái trả về với `contracts.js`.
+3. Kiểm thử ba công cụ được phép và quyền theo kho. Giữ `CHAT_API_READY` tắt tới khi cả bốn đường dẫn chat và đề xuất đạt kiểm thử.
+4. Chốt điểm mở Chat của SGS-20, kiểm tra thẻ xác nhận, hủy, hết hạn và khôi phục sau mất mạng với hai vai trò.
+5. Bàn giao bằng chứng cho QA theo [kế hoạch kiểm thử](tester.md). Quyết định công nghệ mở rộng dựa trên phạm vi và kết quả POC.
 
 ## 16. Tài liệu tham khảo kỹ thuật
 
@@ -257,72 +250,59 @@ bằng chứng trên môi trường SGS:
 - [Odoo 19 — ORM](https://www.odoo.com/documentation/19.0/developer/reference/orm.html)
 - [Odoo 19 — Restrict data access](https://www.odoo.com/documentation/19.0/developer/tutorials/restrict_data_access.html)
 
-## 17. Kiến trúc mã nguồn đề xuất
-
-Trạng thái: Đề xuất tổ chức mã nguồn, chưa tạo các thư mục hoặc tệp
-trong cây dưới đây, ngoại trừ report/ và docs/architecture.md đang có.
+## 17. Kiến trúc mã nguồn C.1
 
 ### 17.1. Cây thư mục
 
-```text
-SGS/
-├── report/                         # Tài liệu đề tài gốc
-├── docs/
-│   └── architecture.md             # Kiến trúc và quyết định thiết kế
-├── odoo_addons/
-│   └── sgs/
-│       ├── __init__.py
-│       ├── __manifest__.py
-│       ├── models/                 # Dữ liệu mở rộng và nghiệp vụ Odoo
-│       ├── controllers/            # Điểm nhận yêu cầu HTTP nếu cần
-│       ├── security/               # Nhóm quyền, quyền model, quy tắc bản ghi
-│       ├── views/                  # Giao diện, menu và action
-│       ├── data/                   # Dữ liệu cấu hình của mô-đun
-│       ├── static/
-│       │   └── src/                # Thành phần giao diện chat và tài nguyên
-│       └── tests/                  # Kiểm thử nghiệp vụ và quyền trong Odoo
-└── ai_service/                     # Chỉ triển khai sau khi chốt dịch vụ riêng
-    ├── pyproject.toml              # Phụ thuộc và cấu hình dự án Python
-    ├── app/
-    │   ├── __init__.py
-    │   ├── main.py                 # Khởi tạo ứng dụng dịch vụ AI
-    │   ├── api/                    # Điểm nhận yêu cầu và phản hồi
-    │   ├── schemas/                # Cấu trúc dữ liệu đầu vào, đầu ra
-    │   ├── services/               # Điều phối tác vụ AI
-    │   ├── providers/              # Tích hợp nhà cung cấp AI
-    │   └── prompts/                # Chỉ dẫn và mẫu lời nhắc
-    └── tests/                      # Kiểm thử dịch vụ AI
-```
+Cây dưới đây liệt kê các tệp nguồn trong [addon sgs](../odoo_addons/sgs). Các đường dẫn dùng dấu phẩy nhóm những tệp cùng cấp.
 
-Không tạo thư mục rỗng chỉ để khớp cây. Khi triển khai, bổ sung tệp
-khởi tạo và cấu hình cần thiết theo công nghệ được nhóm lựa chọn.
+```text
+odoo_addons/sgs/
+├── __init__.py, __manifest__.py
+├── controllers/
+│   └── __init__.py, dashboard.py
+├── models/
+│   └── __init__.py, res_users.py
+├── security/sgs_groups.xml
+├── views/
+│   └── res_users_views.xml, dashboard.xml
+├── static/
+│   ├── src/
+│   │   ├── core/
+│   │   │   ├── contracts.js, feature_registry.js
+│   │   │   └── api_client.js, sgs_service.js
+│   │   ├── components/
+│   │   │   └── controls.js, controls.xml
+│   │   ├── dashboard/
+│   │   │   └── dashboard.js, dashboard.xml, dashboard.scss
+│   │   └── chat/
+│   │       ├── chat_features.js, chat_session.js
+│   │       └── chat_panel.js, chat_panel.xml, chat_panel.scss
+│   └── tests/
+│       └── sgs_service.test.js, dashboard.test.js, chat_panel.test.js
+└── tests/
+    └── __init__.py, test_auth.py, test_dashboard.py
+```
 
 ### 17.2. Trách nhiệm và giới hạn
 
-| Vị trí | Trách nhiệm | Giới hạn |
-| --- | --- | --- |
-| models/ | Mở rộng mô hình Odoo, xử lý điều kiện nghiệp vụ, đề xuất và xác nhận | Không để AI quyết định quyền truy cập |
-| controllers/ | Xác thực yêu cầu, kiểm tra cấu trúc và chuyển đến nghiệp vụ | Không chứa toàn bộ xử lý kho hoặc mua hàng |
-| security/ | Khai báo quyền theo nhóm và phạm vi bản ghi | Không chỉ dựa vào việc ẩn nút trên giao diện |
-| views/ và static/src/ | Hiển thị dữ liệu, chat và xác nhận thao tác | Không giữ bí mật hoặc quyết định quyền ghi |
-| ai_service/app/api/ | Tiếp nhận yêu cầu nội bộ đã xác thực | Không mở điểm thực thi Odoo tùy ý |
-| ai_service/app/schemas/ | Mô tả dữ liệu và kiểm tra cấu trúc | Không thay thế kiểm tra nghiệp vụ tại Odoo |
-| ai_service/app/services/ | Điều phối hội thoại và xử lý kết quả AI | Không trực tiếp thay đổi dữ liệu nghiệp vụ |
-| ai_service/app/providers/ | Đóng gói cách gọi nhà cung cấp AI | Không chứa quy tắc kho hoặc quyền người dùng |
-| ai_service/app/prompts/ | Quản lý chỉ dẫn theo tác vụ | Không lưu khóa API hoặc dữ liệu người dùng cố định |
+| Vị trí | Trách nhiệm |
+| --- | --- |
+| `__init__.py`, `__manifest__.py` | Nạp gói Python, phụ thuộc, XML, tài nguyên cho giao diện và bộ kiểm thử riêng biệt |
+| `security`, `models/res_users.py`, `views/res_users_views.xml` | Nhóm SGS, quyền sửa danh sách kho, kiểm tra người dùng, công ty và kho |
+| `views/dashboard.xml`, `controllers/dashboard.py` | Menu và hành động Odoo, API đọc tồn theo quyền |
+| `core/contracts.js`, `feature_registry.js` | Xác thực đầu vào, đầu ra và đăng ký khóa tính năng duy nhất |
+| `core/api_client.js`, `sgs_service.js` | Gửi RPC, giới hạn thông báo lỗi, điều phối yêu cầu theo ID đề xuất |
+| `components`, `dashboard` | Bộ chọn kho, tìm kiếm, trạng thái tải, chỉ số, bảng và chi tiết |
+| `chat_features.js`, `chat_session.js` | Đăng ký bốn thao tác, quản lý vòng đời hội thoại và chọn nguồn dữ liệu |
+| `chat_panel.js/xml/scss` | Xử lý bàn phím, hiển thị, bố cục thích ứng |
+| `tests`, `static/tests` | Kiểm thử phía Odoo và phía trình duyệt bằng HOOT |
 
 ### 17.3. Hướng phụ thuộc
 
-- Giao diện gửi yêu cầu đến Odoo.
-- Controller chuyển yêu cầu đến phương thức nghiệp vụ được kiểm soát.
-- Nghiệp vụ Odoo kiểm tra quyền và điều kiện trước khi đọc hoặc ghi.
-- Khi cần AI, lớp tích hợp gửi ngữ cảnh tối thiểu đến dịch vụ AI.
-- Dịch vụ AI trả câu trả lời hoặc đề xuất công cụ.
-- Odoo kiểm tra đề xuất và thực hiện luồng xác nhận trước khi ghi.
-- Dịch vụ AI không kết nối trực tiếp cơ sở dữ liệu nghiệp vụ.
+OWL gọi `sgs.call(key, payload)`. Chỉ lớp giao tiếp gửi RPC. Kiểm tra trên trình duyệt hỗ trợ trải nghiệm người dùng. Máy chủ kiểm tra lại quyền, tham số và nghiệp vụ cho từng lần gọi.
 
-Phương thức nghiệp vụ phải tự bảo vệ quyền và điều kiện thực thi,
-kể cả khi được gọi từ điểm vào khác controller.
+C.1 chưa chứa mô hình đề xuất, dịch vụ điều chuyển hoặc bộ điều phối AI của các nhánh khác. Xem [sơ đồ tích hợp](sgs-integration.md) để xác định nơi ghép chúng.
 
 ### 17.4. Nguyên tắc tổ chức
 
@@ -353,8 +333,7 @@ Tham khảo cấu trúc mô-đun:
 
 ## 18. Đề xuất MVP: Tra cứu tồn kho và lập phiếu điều chuyển nháp
 
-Trạng thái: Đề xuất chờ nhóm và người hướng dẫn xác nhận.
-Các lựa chọn dưới đây chưa được xem là khả năng đã kiểm chứng trên Odoo.
+C.1 đã kiểm tra đường đọc tồn qua Dashboard. Phần lập phiếu dưới đây là tiêu chí tích hợp cần nghiệm thu riêng.
 
 ### 18.1. Mục tiêu và giá trị
 
@@ -418,8 +397,7 @@ Không diễn đạt số lượng trên phiếu nháp là số lượng đã đ
 | Xác nhận bằng nút giao diện | Gắn xác nhận với đúng đề xuất do máy chủ lưu | Cần quản lý trạng thái đề xuất |
 | Chưa dùng RAG cho số liệu tồn | Số liệu được lấy trực tiếp qua công cụ Odoo | Chưa hỗ trợ hỏi đáp tài liệu |
 
-Cây ai_service/ tại mục 17 là hướng mở rộng, không phải thành phần bắt buộc
-khởi tạo cho MVP này.
+Dịch vụ AI chạy ở tiến trình riêng vẫn là phương án mở rộng. C.1 chỉ cần Odoo và PostgreSQL.
 
 MCP được đề tài nêu rõ nhưng chưa được xác định mức bắt buộc cho phiên bản
 đầu. Nếu nhóm/người hướng dẫn yêu cầu MCP ngay trong MVP, phải bổ sung
@@ -551,7 +529,7 @@ ban hành mã yêu cầu chính thức.
 | MVP-09 | Không làm sai nghiệp vụ khi AI lỗi | Giả lập timeout và đầu ra sai; không có thao tác ghi ngoài xác nhận |
 | MVP-10 | Dừng đúng ở phiếu nháp | Tồn vật lý và lượng giữ chỗ không đổi do việc tạo phiếu nháp |
 
-Kết quả kiểm thử thực tế chưa có; bảng này là kế hoạch nghiệm thu.
+Bảng này là kế hoạch nghiệm thu nghiệp vụ. Kết quả tự động theo từng lớp được ghi riêng tại [mục 13 của kế hoạch kiểm thử](tester.md).
 
 ### 18.11. Các điểm phải xác minh trước khi chốt
 
@@ -881,7 +859,7 @@ nhánh thay đổi liên tục.
 
 ## 20. Hợp đồng công cụ và xác nhận cho MVP
 
-Trạng thái: Thiết kế đề xuất, chưa triển khai hoặc chạy thử.
+Trình duyệt C.1 đã khai báo hợp đồng. Hiện chỉ đường đọc Dashboard nối tới máy chủ. Xem [bảng API và điều kiện bật Chat](sgs-integration.md).
 Mục này cụ thể hóa mục 18.6–18.9 và sử dụng phạm vi dữ liệu tại mục 19.4.
 
 ### 20.1. Quy tắc chung
@@ -902,7 +880,7 @@ không phải API chuẩn đã tồn tại trong Odoo.
 | Trường | Kiểu | Ý nghĩa |
 | --- | --- | --- |
 | status | Chuỗi | ok, needs_input hoặc error |
-| data | Đối tượng hoặc null | Kết quả hợp lệ của công cụ |
+| data | Đối tượng, mảng lựa chọn hoặc null | Kết quả theo thao tác. Chat cho phép danh sách sản phẩm khi cần hỏi lại |
 | error_code | Chuỗi hoặc null | Mã lỗi chuẩn hóa |
 | message | Chuỗi | Thông báo an toàn cho người dùng |
 | correlation_id | Chuỗi | Mã liên kết yêu cầu với nhật ký |

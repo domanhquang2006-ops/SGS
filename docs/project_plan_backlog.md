@@ -4,6 +4,7 @@
 > **Owner:** Lê Duy Khánh — Team Leader & Business/Product (Main)  
 > **Chuẩn tham chiếu:** Bộ hướng dẫn D3 (Slide 19 & Slide 20 — 15 buổi Development S5–S19, hoàn thành trước Tết cuối tháng 01/2027) · Truy vết 100% theo [srs.md](./srs.md), [architecture.md](./architecture.md) và [tester.md](./tester.md).  
 > **Jira Board trực tiếp:** https://khanhdevs19.atlassian.net/jira/software/projects/SGS/boards/38/backlog · **File CSV dự phòng:** [jira_backlog_sgs.csv](./jira_backlog_sgs.csv)
+> **Đối chiếu 17/12/2026** — [SGS-13](https://khanhdevs19.atlassian.net/browse/SGS-13) và [SGS-20](https://khanhdevs19.atlassian.net/browse/SGS-20) đang ở To Do, giao Lê Trí Kiệt. Đã có addon và khung Chat trong Dashboard ở bản C.1 cục bộ. Còn xác minh Compose trên 5 máy, thống nhất điểm mở chat và hoàn thiện thẻ xác nhận. [Phân chia điểm tích hợp](sgs-integration.md).
 
 ---
 
