@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
 <t t-name="sgs.Dashboard">
+  <div class="sgs-workspace" t-att-class="{'has-chat': s.chatOpen}">
   <div class="sgs-dashboard"><main>
     <header>
       <div><h1>Tổng quan kho</h1>
@@ -10,6 +11,10 @@
         <WarehousePicker t-if="s.warehouses.length" warehouses="s.warehouses"
                          value="s.warehouse" onChange.bind="selectWarehouse"/>
         <button title="Làm mới" aria-label="Làm mới" t-att-disabled="s.busy" t-on-click="load"><i t-att-class="'fa fa-refresh ' + (s.busy ? 'fa-spin' : '')"/></button>
+        <button class="sgs-assistant-toggle" t-ref="chatButton" t-att-aria-expanded="s.chatOpen.toString()"
+                t-on-click="() => this.s.chatOpen = !this.s.chatOpen">
+          <i class="fa fa-comments-o" aria-hidden="true"/> Trợ lý SGS
+        </button>
       </nav>
     </header>
     <ViewState t-if="s.busy" kind="'loading'" message.translate="Đang tải tồn kho…"/>
@@ -99,5 +104,7 @@
       <footer>Vị trí Stock và vị trí nội bộ con đang hoạt động · SKU-* cùng đơn vị, không theo lô hoặc sê-ri · Loại trừ hàng ký gửi</footer>
     </t>
   </main></div>
+  <ChatPanel t-if="s.chatOpen" onClose.bind="closeChat"/>
+  </div>
 </t>
 </templates>
