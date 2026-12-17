@@ -93,13 +93,17 @@ test("SGS31 - invalid IDs and extra fields never reach RPC", async () => {
 });
 
 test("SGS31 - chat needs_input is distinct from a successful reply", async () => {
-    const { sgs, calls } = await setup(envelope(null, "needs_input", "INVALID_INPUT"));
+    const ask = { ...envelope(null, "needs_input", "INVALID_INPUT"), message: "Which warehouse?" };
+    const { sgs, calls } = await setup(ask, { ...ask, message: "<script>secret</script>" });
     registerFeature({ key: "chat.send", route: "/sgs/chat/send", operation: "write", contract: chatSend });
     const result = await sgs.call("chat.send", { message: "  SKU  " });
     expect(result.status).toBe("needs_input");
     expect(result.data).toBe(null);
     expect(result.error_code).toBe("INVALID_INPUT");
+    expect(result.message).toBe("Which warehouse?");
     expect(calls).toEqual([{ route: "/sgs/chat/send", params: { message: "SKU", history: [] } }]);
+    const fallback = await sgs.call("chat.send", { message: "SKU" });
+    expect(fallback.message.includes("secret")).toBe(false);
 });
 
 test("SGS31 - access denied hides server text and preserves the trace ID", async () => {
@@ -158,4 +162,39 @@ test("SGS31 - a lost write is recovered only through a status lookup", async () 
         { route: "/sgs/proposal/confirm", params: proposal },
         { route: "/sgs/proposal/status", params: proposal },
     ]);
+});
+
+test("SGS31 - a pending status recovers from local expiry but never reopens a cancelled proposal", async () => {
+    const pending = envelope({
+        ...proposal, state: "pending", action: "create_draft_transfer", confirmation_required: true,
+        product_id: 1, product_name: "Tea", product_uom_id: 1, product_uom_name: "Unit", quantity: 1,
+        source_warehouse_id: 1, source_warehouse_name: "A", destination_warehouse_id: 2,
+        destination_warehouse_name: "B", expires_at: "2030-01-01T12:10:00Z",
+    });
+    const cancelled = envelope({ ...proposal, state: "cancelled" });
+    const { sgs, calls } = await setup(pending, pending, cancelled, pending);
+    registerTransfers();
+    let now = Date.parse(pending.data.expires_at);
+    patchWithCleanup(Date, { now: () => now });
+    await sgs.call(STATUS, proposal);
+    await expect(sgs.call(CANCEL, proposal)).rejects.toThrow(/STATUS_REQUIRED/);
+    now -= 60000;
+    await sgs.call(STATUS, proposal);
+    expect((await sgs.call(CANCEL, proposal)).data.state).toBe("cancelled");
+    await expect(sgs.call(STATUS, proposal)).rejects.toThrow(/PROPOSAL_CLOSED/);
+    expect(calls.length).toBe(4);
+});
+
+test("SGS31 - the proposal lock and RPC share a single normalization", async () => {
+    const { sgs, calls } = await setup(envelope(draft));
+    let passes = 0;
+    const contract = {
+        ...transferConfirm,
+        validateInput: () => ({ proposal_id: 15 + passes++ }),
+    };
+    registerFeature({ key: CONFIRM, route: "/sgs/proposal/confirm", operation: "write", contract });
+    const result = await sgs.call(CONFIRM, proposal);
+    expect(passes).toBe(1);
+    expect(calls[0].params).toEqual(proposal);
+    expect(result.message).toBe("");
 });

@@ -1,8 +1,8 @@
 /** @odoo-module **/
 
 import { registry } from "@web/core/registry";
-import { FeatureError, getFeature, hasFeature } from "./feature_registry";
-import { ApiError, requestFeature } from "./api_client";
+import { FeatureError, hasFeature } from "./feature_registry";
+import { ApiError, prepareFeature, requestFeature } from "./api_client";
 
 const PROPOSAL_CALLS = new Set(["transfer.confirm", "transfer.cancel", "transfer.status"]);
 
@@ -27,13 +27,12 @@ export const sgsService = {
             }
 
             const reading = key === "transfer.status";
-            const feature = getFeature(key);
-            if (feature.operation !== (reading ? "read" : "write")) {
+            const request = prepareFeature(key, payload);
+            if (request.operation !== (reading ? "read" : "write")) {
                 throw new FeatureError("INVALID_FEATURE");
             }
             // Lock the same normalized ID that the API client will send.
-            const params = feature.contract.validateInput(payload);
-            const id = params.proposal_id;
+            const id = request.proposalId;
             if (inFlight.has(id)) {
                 throw new SgsServiceError("PROPOSAL_BUSY");
             }
@@ -43,7 +42,7 @@ export const sgsService = {
 
             inFlight.add(id);
             try {
-                const result = await requestFeature(key, params);
+                const result = await request.send();
                 if (blocked.get(id) === "PROPOSAL_CLOSED") {
                     if (result.status === "ok" && ["pending", "processing"].includes(result.data.state)) {
                         throw new SgsServiceError("PROPOSAL_CLOSED");
@@ -54,7 +53,8 @@ export const sgsService = {
                     const { state, expires_at } = result.data;
                     if (state === "pending" && Date.parse(expires_at) > Date.now()) {
                         blocked.delete(id);
-                    } else if (state === "processing") {
+                    } else if (state === "processing" || state === "pending") {
+                        // A local clock cannot prove expiry. A fresh status can clear this block.
                         blocked.set(id, "STATUS_REQUIRED");
                     } else {
                         blocked.set(id, "PROPOSAL_CLOSED");

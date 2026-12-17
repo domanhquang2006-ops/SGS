@@ -182,15 +182,29 @@ export function defineContract(validateInput, parseOk, parseNeedsInput = null) {
 }
 
 // v1 is strict. Coordinate new fields with the receiving parser before rollout.
-// dashboard.summary: adapt the two-field preview at the controller boundary.
-// chat.send: needs_input accepts a prompt, no untyped action or arbitrary object.
-// transfer.confirm: a non-draft response requires a separate status lookup.
-// transfer.cancel: only cancelled is a successful cancellation.
-// transfer.status: a successful lookup may describe a failed proposal.
-// Fixtures (illustrative correlation IDs):
-// {"status":"ok","data":{"proposal_id":15,"state":"cancelled"},"error_code":null,"message":"Cancelled","correlation_id":"demo-1"}
-// {"status":"needs_input","data":null,"error_code":"INVALID_INPUT","message":"Which warehouse?","correlation_id":"demo-2"}
-// {"status":"error","data":null,"error_code":"ACCESS_DENIED","message":"Access denied","correlation_id":"demo-3"}
+// JSON lines per signed-in UI operation: metadata, ok, needs_input, error.
+// Only chat.send accepts needs_input. The other four are rejection fixtures.
+// Transfer examples use proposal_id 15. No operation below is an AI tool.
+// {"key":"dashboard.summary","userOnly":true,"compatibility":"Require both arrays, including for an empty scope."}
+// {"status":"ok","data":{"warehouses":[],"products":[]},"error_code":null,"message":"","correlation_id":"demo-1"}
+// {"status":"needs_input","data":null,"error_code":"INVALID_INPUT","message":"Which warehouse?","correlation_id":"demo-1"}
+// {"status":"error","data":null,"error_code":"ACCESS_DENIED","message":"","correlation_id":"demo-1"}
+// {"key":"chat.send","userOnly":true,"compatibility":"Clarifications carry a prompt with null data. Only known prompts may be displayed."}
+// {"status":"ok","data":{"reply":"OK","tools_used":[]},"error_code":null,"message":"","correlation_id":"demo-1"}
+// {"status":"needs_input","data":null,"error_code":"INVALID_INPUT","message":"Which warehouse?","correlation_id":"demo-1"}
+// {"status":"error","data":null,"error_code":"ACCESS_DENIED","message":"","correlation_id":"demo-1"}
+// {"key":"transfer.confirm","userOnly":true,"compatibility":"Accept only a draft picking. Look up status after an uncertain write."}
+// {"status":"ok","data":{"proposal_id":15,"state":"succeeded","picking_id":42,"picking_name":"WH/42","picking_state":"draft"},"error_code":null,"message":"","correlation_id":"demo-1"}
+// {"status":"needs_input","data":null,"error_code":"INVALID_INPUT","message":"Which warehouse?","correlation_id":"demo-1"}
+// {"status":"error","data":null,"error_code":"ACCESS_DENIED","message":"","correlation_id":"demo-1"}
+// {"key":"transfer.cancel","userOnly":true,"compatibility":"Only cancelled confirms cancellation."}
+// {"status":"ok","data":{"proposal_id":15,"state":"cancelled"},"error_code":null,"message":"","correlation_id":"demo-1"}
+// {"status":"needs_input","data":null,"error_code":"INVALID_INPUT","message":"Which warehouse?","correlation_id":"demo-1"}
+// {"status":"error","data":null,"error_code":"ACCESS_DENIED","message":"","correlation_id":"demo-1"}
+// {"key":"transfer.status","userOnly":true,"compatibility":"Allow an existing picking to have progressed beyond draft."}
+// {"status":"ok","data":{"proposal_id":15,"state":"processing"},"error_code":null,"message":"","correlation_id":"demo-1"}
+// {"status":"needs_input","data":null,"error_code":"INVALID_INPUT","message":"Which warehouse?","correlation_id":"demo-1"}
+// {"status":"error","data":null,"error_code":"ACCESS_DENIED","message":"","correlation_id":"demo-1"}
 // Definitions only. Feature adapters register the routes when ready.
 export const dashboardSummary = defineContract((params) => {
     input(params, []);

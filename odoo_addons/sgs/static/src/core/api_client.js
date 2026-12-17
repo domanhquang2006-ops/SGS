@@ -36,10 +36,29 @@ function rpcFailure(error, writing) {
     return new ApiError("RPC_ERROR", writing);
 }
 
-// One request at most. The SGS service owns locking and status recovery.
+// Only known clarification prompts may reach the UI as plain text.
+// Never surface arbitrary AI output, diagnostics or links as a question.
+const CLARIFICATIONS = new Set([
+    "Which warehouse?", "Which source warehouse?", "Which destination warehouse?",
+    "Which product?", "What quantity?", "Kho nào?", "Kho nguồn nào?",
+    "Kho đích nào?", "Sản phẩm nào?", "Số lượng bao nhiêu?",
+]);
+
+export function prepareFeature(key, payload) {
+    const feature = getFeature(key);
+    const params = feature.contract.validateInput(payload);
+    return {
+        operation: feature.operation,
+        proposalId: params.proposal_id,
+        send: () => sendRequest(feature, params),
+    };
+}
+
 export async function requestFeature(key, payload) {
-    const { route, operation, contract } = getFeature(key);
-    const params = contract.validateInput(payload);
+    return prepareFeature(key, payload).send();
+}
+
+async function sendRequest({ route, operation, contract }, params) {
     const writing = operation === "write";
 
     let raw;
@@ -62,8 +81,10 @@ export async function requestFeature(key, payload) {
 
     // The UI maps approved error codes to translated messages.
     // Never present a free-form status message as proof that a write succeeded.
-    const message = result.status === "needs_input"
-        ? _t("Please provide more information to continue.")
-        : "";
+    let message = "";
+    if (result.status === "needs_input") {
+        const prompt = result.message.trim();
+        message = CLARIFICATIONS.has(prompt) ? prompt : _t("Please provide more information to continue.");
+    }
     return { ...result, message };
 }
