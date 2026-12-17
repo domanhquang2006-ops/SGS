@@ -1,6 +1,10 @@
 from math import isfinite
+from uuid import uuid4
 
-from odoo.exceptions import AccessError, ValidationError
+from psycopg2.errors import DeadlockDetected, SerializationFailure
+
+from odoo import Command
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 
 _TRANSFER_FIELDS = frozenset({
@@ -188,3 +192,124 @@ def prepare_transfer_draft(env, payload, *, correlation_id):
         )
 
     return reply("ok", env._("Transfer awaiting confirmation."), data=data)
+
+
+def _create_draft(proposal):
+    env = proposal.env
+    product = _check_transfer_product(
+        env, product_id=proposal.product_id.id, quantity=proposal.quantity,
+    )
+    if product.uom_id != proposal.product_uom_id:
+        raise ValidationError(env._("The product unit has changed."))
+    source, destination, operation = _check_transfer_route(
+        env, source_warehouse_id=proposal.source_warehouse_id.id,
+        destination_warehouse_id=proposal.destination_warehouse_id.id,
+    )
+    locations = {
+        "location_id": source.id,
+        "location_dest_id": destination.id,
+        "company_id": env.company.id,
+    }
+    return env["stock.picking"].create({
+        **locations,
+        "picking_type_id": operation.id,
+        "origin": f"SGS/{proposal.id}",
+        "move_ids": [Command.create({
+            **locations,
+            "product_id": product.id,
+            "product_uom": proposal.product_uom_id.id,
+            "product_uom_qty": proposal.quantity,
+        })],
+    })
+
+
+def _proposal_result(proposal):
+    data = {"proposal_id": proposal.id, "state": proposal.state}
+    if proposal.state == "pending":
+        if proposal._is_expired():
+            data["state"] = "expired"
+        else:
+            data.update(_build_confirmation_data(proposal))
+    elif proposal.state == "succeeded":
+        picking = proposal.picking_id
+        picking.check_access("read")
+        data.update(
+            picking_id=picking.id, picking_name=picking.name,
+            picking_state=picking.state,
+            action={"type": "ir.actions.act_window", "res_model": "stock.picking",
+                    "res_id": picking.id, "views": [[False, "form"]]},
+        )
+    elif proposal.state == "failed":
+        data["failure_code"] = proposal.failure_code
+    return data
+
+
+def _perform_action(proposal, event):
+    if event == "status":
+        return None
+    if not proposal.try_lock_for_update():
+        return "OPERATION_FAILED"
+    proposal.invalidate_recordset()
+    proposal._sgs_check_proposal_access("write")
+    if event == "cancel":
+        outcome = proposal._sgs_cancel_proposal()
+        return {"expired": "PROPOSAL_EXPIRED",
+                "invalid_state": "INVALID_PROPOSAL_STATE"}.get(outcome)
+
+    plan = proposal._sgs_plan_transition("confirm")
+    if plan == "reuse_result":
+        return None
+    if plan == "expire":
+        proposal._sgs_expire_if_needed()
+        return "PROPOSAL_EXPIRED"
+    if plan != "confirm":
+        return {"expired": "PROPOSAL_EXPIRED", "cancelled": "PROPOSAL_CANCELLED"}.get(
+            plan, "INVALID_PROPOSAL_STATE",
+        )
+
+    proposal._sgs_transition("processing")
+    try:
+        with proposal.env.cr.savepoint():
+            transfer = _create_draft(proposal)
+            proposal._sgs_transition("succeeded", picking=transfer)
+    except AccessError:
+        raise
+    except UserError:
+        proposal._sgs_mark_failed(failure_code="BUSINESS_CONDITION_CHANGED")
+        return "BUSINESS_CONDITION_CHANGED"
+    return None
+
+
+def execute_proposal(env, event, proposal_id):
+    """Only the authenticated UI may request an action. Never register as an AI tool."""
+    cid = uuid4().hex
+
+    def error(code):
+        return {"status": "error", "data": None, "error_code": code,
+                "message": env._("Cannot complete the request. Check proposal status."),
+                "correlation_id": cid}
+
+    if (event not in ("confirm", "cancel", "status")
+            or type(proposal_id) is not int or not 0 < proposal_id <= 2147483647):
+        return error("INVALID_INPUT")
+    try:
+        with env.cr.savepoint():
+            proposal = env["sgs.transfer.proposal"].search([("id", "=", proposal_id)], limit=1)
+            if not proposal:
+                return error("ACCESS_DENIED")
+            proposal._sgs_check_proposal_access("read")
+            env.user._sgs_check_transfer_access(
+                proposal.source_warehouse_id.id, proposal.destination_warehouse_id.id,
+            )
+            failure = _perform_action(proposal, event)
+            if failure:
+                return error(failure)
+            data = _proposal_result(proposal)
+    except AccessError:
+        return error("ACCESS_DENIED")
+    except UserError:
+        return error("BUSINESS_CONDITION_CHANGED")
+    except (SerializationFailure, DeadlockDetected):
+        return error("OPERATION_FAILED")
+    return {"status": "ok", "data": data, "error_code": None,
+            "message": env._("Proposal status retrieved."), "correlation_id": cid}

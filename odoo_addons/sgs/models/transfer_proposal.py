@@ -318,3 +318,24 @@ class TransferProposal(models.Model):
         )
 
         return "failed", self.failure_code
+
+    @api.model
+    def sgs_confirm_proposal(self, proposal_id):
+        return self._sgs_execute("confirm", proposal_id)
+
+    @api.model
+    def sgs_cancel_proposal(self, proposal_id):
+        return self._sgs_execute("cancel", proposal_id)
+
+    @api.model
+    def sgs_get_proposal_status(self, proposal_id):
+        return self._sgs_execute("status", proposal_id)
+
+    @api.model
+    def _sgs_execute(self, event, proposal_id):
+        from ..services.transfer_service import execute_proposal
+
+        # Discard RPC defaults and custom flags before creating stock records.
+        clean = self.with_context({}, allowed_company_ids=[self.env.company.id],
+                                  lang=self.env.user.lang)
+        return execute_proposal(clean.env, event, proposal_id)
