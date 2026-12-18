@@ -12,6 +12,10 @@
           <i class="fa fa-times" aria-hidden="true"/>
         </button>
       </div>
+      <div class="sgs-chat-scope" aria-label="Phạm vi kho">
+        <i class="fa fa-map-marker" aria-hidden="true"/>
+        <span t-esc="warehouseBanner"/>
+      </div>
       <div class="sgs-chat-log" t-ref="log" role="log" aria-label="Hội thoại" aria-live="polite" tabindex="0">
         <div class="welcome" t-if="!s.entries.length">
           <span class="kicker">TRỢ LÝ KHO</span>
@@ -41,12 +45,63 @@
               <t t-esc="choice.name"/> <t t-esc="choice.code"/>
             </button>
           </t>
-          <div t-if="entry.proposal" class="proposal-preview">
-            <b>Đề xuất chờ xác nhận</b>
-            <div><t t-esc="entry.proposal.product_name"/> · <t t-esc="entry.proposal.quantity"/> <t t-esc="entry.proposal.product_uom_name"/></div>
-            <div><t t-esc="entry.proposal.source_warehouse_name"/> → <t t-esc="entry.proposal.destination_warehouse_name"/></div>
-            <div>Hạn UTC · <t t-esc="entry.proposal.expires_at"/></div>
-            <small>Bản xem trước. Chưa hỗ trợ xác nhận tại đây.</small>
+          <div t-if="entry.proposal" class="sgs-proposal-card" t-att-class="'state-' + entry.proposal.state">
+            <div class="proposal-head">
+              <b>Đề xuất điều chuyển</b>
+              <span class="proposal-badge" t-esc="statusLabel(entry.proposal)"/>
+            </div>
+            <div class="proposal-row">
+              <strong t-esc="entry.proposal.product_name"/>
+              <span> · <t t-esc="formatQty(entry.proposal.quantity)"/> <t t-esc="entry.proposal.product_uom_name"/></span>
+            </div>
+            <div class="proposal-route">
+              <span t-esc="entry.proposal.source_warehouse_name"/> → <span t-esc="entry.proposal.destination_warehouse_name"/>
+            </div>
+            <t t-set="snap" t-value="sourceStockInfo(entry.proposal)"/>
+            <div t-if="snap" class="proposal-stock">
+              <div t-if="snap.hasStock">
+                Kho nguồn: Tồn <t t-esc="formatQty(snap.qty)"/> · Đã giữ <t t-esc="formatQty(snap.held)"/> · Khả dụng <t t-esc="formatQty(snap.available)"/>
+              </div>
+              <div t-if="snap.pendingOutgoing !== null">
+                Đang chia sang kho khác (chưa xuất): <t t-esc="formatQty(snap.pendingOutgoing)"/>
+              </div>
+            </div>
+            <div t-if="entry.proposal.state === 'pending' || entry.proposal.state === 'expired' || entry.proposal.state === 'processing'" class="proposal-expiry">
+              <span>Thời hạn: <strong t-esc="countdownText(entry.proposal)"/></span>
+              <small> (<t t-esc="entry.proposal.expires_at"/>)</small>
+            </div>
+            <small t-if="entry.proposal.state === 'pending' &amp;&amp; !isProposalExpired(entry.proposal)" class="proposal-note">
+              Xác nhận sẽ tạo phiếu nháp (chưa xuất kho).
+            </small>
+            <p t-if="entry.proposal.error" class="proposal-error" role="alert" t-esc="entry.proposal.error"/>
+            <div class="proposal-actions">
+              <t t-if="entry.proposal.state === 'pending' &amp;&amp; !entry.proposal.statusRequired &amp;&amp; !isProposalExpired(entry.proposal)">
+                <button type="button" class="proposal-confirm"
+                        t-att-disabled="isActionDisabled(entry.proposal)"
+                        t-on-click="() => this.chat.confirmProposal(entry.id)">
+                  <t t-if="entry.proposal.busy">Đang xử lý…</t>
+                  <t t-else="">Xác nhận</t>
+                </button>
+                <button type="button" class="proposal-cancel"
+                        t-att-disabled="isActionDisabled(entry.proposal)"
+                        t-on-click="() => this.chat.cancelProposal(entry.id)">
+                  Hủy
+                </button>
+              </t>
+              <button t-if="entry.proposal.statusRequired || entry.proposal.state === 'processing' || (entry.proposal.state === 'pending' &amp;&amp; isProposalExpired(entry.proposal))"
+                      type="button" class="proposal-refresh"
+                      t-att-disabled="entry.proposal.busy"
+                      t-on-click="() => this.chat.refreshProposalStatus(entry.id)">
+                <t t-if="entry.proposal.busy">Đang kiểm tra…</t>
+                <t t-else="">Kiểm tra trạng thái</t>
+              </button>
+              <button t-if="entry.proposal.state === 'succeeded' &amp;&amp; entry.proposal.picking_id"
+                      type="button" class="proposal-open-picking"
+                      t-on-click="() => this.openPicking(entry.proposal)">
+                <i class="fa fa-external-link" aria-hidden="true"/>
+                Mở phiếu <t t-esc="entry.proposal.picking_name"/> (<t t-esc="entry.proposal.picking_state || 'draft'"/>)
+              </button>
+            </div>
           </div>
         </div>
         <p t-if="s.busy" role="status">Đang tra cứu…</p>

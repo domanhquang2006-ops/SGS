@@ -211,3 +211,211 @@ test("C2 - panel shows the active mode and reset restores local lookup", async (
     expect(chat.state.live).toBe(false);
     expect(".sgs-chat .fa-bar-chart").toHaveCount(1);
 });
+
+const futureExpiry = new Date(Date.now() + 10 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
+const sampleProposal = {
+    proposal_id: 15,
+    product_id: 3,
+    product_name: "Tea",
+    product_uom_id: 1,
+    product_uom_name: "Units",
+    source_warehouse_id: 2,
+    source_warehouse_name: "East",
+    destination_warehouse_id: 5,
+    destination_warehouse_name: "West",
+    quantity: 4,
+    action: "create_draft_transfer",
+    expires_at: futureExpiry,
+    confirmation_required: true,
+};
+const proposalReply = {
+    status: "ok",
+    data: {
+        reply: "Đề xuất điều chuyển 4 Units Tea từ East sang West.",
+        tools_used: ["prepare_transfer_draft"],
+        proposal: sampleProposal,
+    },
+    error_code: null,
+    message: "",
+    correlation_id: "prop-1",
+};
+
+test("SGS20 - shows warehouse scope, locks confirm against double click and opens draft picking", async () => {
+    const confirmHold = new Deferred();
+    const rpcCalls = [];
+    patchWithCleanup(rpc, {
+        async _rpc(route, params, settings) {
+            if (route === "/sgs/home/summary") return stock;
+            if (route === "/sgs/chat/send") return proposalReply;
+            if (route === "/sgs/proposal/confirm") {
+                rpcCalls.push({ route, params });
+                return confirmHold;
+            }
+            return super._rpc(route, params, settings);
+        },
+    });
+    const app = await mountWithCleanup(Dashboard);
+    await animationFrame();
+    const actions = [];
+    patchWithCleanup(app.env.services.action, {
+        async doAction(actionRequest) {
+            actions.push(actionRequest);
+        },
+    });
+    const chat = app.env.services["sgs.chat_session"];
+    patchWithCleanup(chat, { available: true, selectMode(value) { chat.state.live = value; } });
+
+    await click(".sgs-assistant-toggle");
+    await animationFrame();
+    expect(".sgs-chat-scope").toHaveText(/East/);
+
+    await click(".sgs-chat .sgs-mode");
+    await animationFrame();
+    await chat.send("Chuyển 4 Tea sang West");
+    await animationFrame();
+    expect(".sgs-proposal-card").toHaveCount(1);
+    expect(".sgs-proposal-card .proposal-stock").toHaveText(/Tồn 4/);
+
+    await click(".sgs-proposal-card .proposal-confirm");
+    await animationFrame();
+    expect(".sgs-proposal-card .proposal-confirm").toHaveAttribute("disabled");
+    await chat.confirmProposal(chat.state.entries[1].id);
+    expect(rpcCalls).toEqual([{ route: "/sgs/proposal/confirm", params: { proposal_id: 15 } }]);
+
+    confirmHold.resolve({
+        status: "ok",
+        data: {
+            proposal_id: 15,
+            state: "succeeded",
+            picking_id: 42,
+            picking_name: "WH/INT/00042",
+            picking_state: "draft",
+        },
+        error_code: null,
+        message: "",
+        correlation_id: "confirm-1",
+    });
+    await animationFrame();
+    expect(".sgs-proposal-card.state-succeeded").toHaveCount(1);
+    await click(".sgs-proposal-card .proposal-open-picking");
+    expect(actions).toEqual([{
+        type: "ir.actions.act_window",
+        res_model: "stock.picking",
+        res_id: 42,
+        views: [[false, "form"]],
+        target: "current",
+    }]);
+});
+
+test("SGS20 - cancels pending proposal with proposal_id only", async () => {
+    const cancelCalls = [];
+    patchWithCleanup(rpc, {
+        async _rpc(route, params, settings) {
+            if (route === "/sgs/home/summary") return stock;
+            if (route === "/sgs/chat/send") return proposalReply;
+            if (route === "/sgs/proposal/cancel") {
+                cancelCalls.push(params);
+                return {
+                    status: "ok",
+                    data: { proposal_id: 15, state: "cancelled" },
+                    error_code: null,
+                    message: "",
+                    correlation_id: "cancel-1",
+                };
+            }
+            return super._rpc(route, params, settings);
+        },
+    });
+    const app = await mountWithCleanup(Dashboard);
+    await animationFrame();
+    const chat = app.env.services["sgs.chat_session"];
+    patchWithCleanup(chat, { available: true, selectMode(value) { chat.state.live = value; } });
+
+    await click(".sgs-assistant-toggle");
+    await animationFrame();
+    await click(".sgs-chat .sgs-mode");
+    await animationFrame();
+    await chat.send("Chuyển 4 Tea sang West");
+    await animationFrame();
+
+    await click(".sgs-proposal-card .proposal-cancel");
+    await animationFrame();
+    expect(cancelCalls).toEqual([{ proposal_id: 15 }]);
+    expect(".sgs-proposal-card.state-cancelled").toHaveCount(1);
+    expect(".sgs-proposal-card .proposal-confirm").toHaveCount(0);
+});
+
+test("SGS20 - uncertain confirm requires status check and recovers picking", async () => {
+    await makeMockEnv();
+    const calls = [];
+    const chat = createChatSession({
+        call(key, params) {
+            calls.push([key, params]);
+            if (key === "chat.send") return proposalReply;
+            if (key === "transfer.confirm") {
+                throw Object.assign(new Error("timeout"), { outcomeUnknown: true, correlation_id: "t1" });
+            }
+            if (key === "transfer.status") {
+                return {
+                    status: "ok",
+                    data: {
+                        proposal_id: 15,
+                        state: "succeeded",
+                        picking_id: 42,
+                        picking_name: "WH/INT/00042",
+                        picking_state: "draft",
+                    },
+                    error_code: null,
+                    message: "",
+                    correlation_id: "st-1",
+                };
+            }
+            return stock;
+        },
+    }, true);
+
+    await chat.send("Chuyển 4 Tea sang West");
+    const entryId = chat.state.entries[1].id;
+    await chat.confirmProposal(entryId);
+    expect(chat.state.entries[1].proposal.statusRequired).toBe(true);
+    await chat.confirmProposal(entryId);
+    expect(calls.filter(([k]) => k === "transfer.confirm").length).toBe(1);
+
+    await chat.refreshProposalStatus(entryId);
+    expect(calls[calls.length - 1]).toEqual(["transfer.status", { proposal_id: 15 }]);
+    expect(chat.state.entries[1].proposal.state).toBe("succeeded");
+    expect(chat.state.entries[1].proposal.picking_id).toBe(42);
+});
+
+test("SGS20 - expired proposal disables confirm and exposes status check", async () => {
+    const expiredAt = "2030-01-01T12:10:00Z";
+    patchWithCleanup(Date, { now: () => Date.parse("2030-01-01T12:15:00Z") });
+    const expiredReply = {
+        ...proposalReply,
+        data: {
+            ...proposalReply.data,
+            proposal: { ...sampleProposal, expires_at: expiredAt },
+        },
+    };
+    patchWithCleanup(rpc, {
+        async _rpc(route, params, settings) {
+            if (route === "/sgs/home/summary") return stock;
+            if (route === "/sgs/chat/send") return expiredReply;
+            return super._rpc(route, params, settings);
+        },
+    });
+    const app = await mountWithCleanup(Dashboard);
+    await animationFrame();
+    const chat = app.env.services["sgs.chat_session"];
+    patchWithCleanup(chat, { available: true, selectMode(value) { chat.state.live = value; } });
+
+    await click(".sgs-assistant-toggle");
+    await animationFrame();
+    await click(".sgs-chat .sgs-mode");
+    await animationFrame();
+    await chat.send("Chuyển 4 Tea sang West");
+    await animationFrame();
+
+    expect(".sgs-proposal-card .proposal-confirm").toHaveCount(0);
+    expect(".sgs-proposal-card .proposal-refresh").toHaveCount(1);
+});

@@ -6,15 +6,33 @@ import { useService } from "@web/core/utils/hooks";
 
 export class ChatPanel extends Component {
     static template = "sgs.ChatPanel";
-    static props = { onClose: Function };
+    static props = {
+        onClose: Function,
+        warehouses: { type: Array, optional: true },
+        products: { type: Array, optional: true },
+    };
 
     setup() {
         this.chat = useService("sgs.chat_session");
+        this.action = useService("action");
         this.chat.checkScope();
         this.s = useState(this.chat.state);
+        this.clock = useState({ now: Date.now() });
+        this.numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
         this.input = useRef("composer");
         this.log = useRef("log");
         this.summary = _t("Tổng quan tồn kho");
+        useEffect(() => {
+            if (Array.isArray(this.props.warehouses) && this.props.warehouses.length) {
+                this.chat.setWarehouses(this.props.warehouses);
+            }
+        }, () => [this.props.warehouses]);
+        useEffect(() => {
+            const timer = setInterval(() => {
+                this.clock.now = Date.now();
+            }, 1000);
+            return () => clearInterval(timer);
+        }, () => []);
         useEffect(() => {
             const log = this.log.el;
             log.scrollTop = log.scrollHeight;
@@ -28,6 +46,96 @@ export class ChatPanel extends Component {
 
     get length() {
         return Array.from(this.s.draft.trim()).length;
+    }
+
+    get activeWarehouses() {
+        if (Array.isArray(this.props.warehouses) && this.props.warehouses.length) {
+            return this.props.warehouses;
+        }
+        return this.s.warehouses || [];
+    }
+
+    get warehouseBanner() {
+        const list = this.activeWarehouses;
+        if (!list.length) return _t("Chưa có kho được cấp quyền");
+        if (list.length === 1) return _t("Kho của bạn: %s", list[0].name);
+        return _t("Phạm vi kho (%s): %s", list.length, list.map(w => w.name).join(", "));
+    }
+
+    formatQty(value) {
+        return this.numberFormat.format(value);
+    }
+
+    sourceStockInfo(proposal) {
+        if (!proposal) return null;
+        const pendingOutgoing = Number.isFinite(proposal.pending_outgoing_qty)
+            ? proposal.pending_outgoing_qty
+            : null;
+        const products = Array.isArray(this.props.products) ? this.props.products : [];
+        const match = products.find(p => p.id === proposal.product_id);
+        const pair = match && match.stock ? match.stock[String(proposal.source_warehouse_id)] : null;
+        if (!pair && pendingOutgoing === null) return null;
+        const qty = pair ? pair[0] : null;
+        const held = pair ? pair[1] : null;
+        return {
+            hasStock: Boolean(pair),
+            qty,
+            held,
+            available: pair ? qty - held : null,
+            pendingOutgoing,
+        };
+    }
+
+    remainingMs(proposal) {
+        if (!proposal || !proposal.expires_at) return 0;
+        const parsed = Date.parse(proposal.expires_at);
+        return Number.isFinite(parsed) ? parsed - this.clock.now : 0;
+    }
+
+    isProposalExpired(proposal) {
+        if (!proposal) return false;
+        if (proposal.state === "expired") return true;
+        return proposal.state === "pending" && this.remainingMs(proposal) <= 0;
+    }
+
+    isActionDisabled(proposal) {
+        if (!proposal) return true;
+        return proposal.busy || proposal.statusRequired ||
+            proposal.state !== "pending" || this.isProposalExpired(proposal);
+    }
+
+    countdownText(proposal) {
+        if (!proposal) return "";
+        if (proposal.state === "expired" || this.remainingMs(proposal) <= 0) {
+            return _t("Đã hết hạn");
+        }
+        const totalSeconds = Math.ceil(this.remainingMs(proposal) / 1000);
+        const minutes = Math.floor(totalSeconds / 60);
+        const seconds = totalSeconds % 60;
+        return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    }
+
+    statusLabel(proposal) {
+        if (!proposal) return "";
+        if (proposal.state === "succeeded") {
+            return _t("Đã tạo phiếu (%s)", proposal.picking_state || "draft");
+        }
+        if (proposal.state === "cancelled") return _t("Đã hủy");
+        if (proposal.state === "processing") return _t("Đang xử lý");
+        if (proposal.state === "failed") return _t("Thất bại");
+        if (this.isProposalExpired(proposal)) return _t("Đã hết hạn");
+        return _t("Chờ xác nhận");
+    }
+
+    openPicking(proposal) {
+        if (!proposal || !proposal.picking_id) return;
+        this.action.doAction({
+            type: "ir.actions.act_window",
+            res_model: "stock.picking",
+            res_id: proposal.picking_id,
+            views: [[false, "form"]],
+            target: "current",
+        });
     }
 
     submit() {

@@ -104,7 +104,7 @@
       <footer>Vị trí Stock và vị trí nội bộ con đang hoạt động · SKU-* cùng đơn vị, không theo lô hoặc sê-ri · Loại trừ hàng ký gửi</footer>
     </t>
   </main></div>
-  <ChatPanel t-if="s.chatOpen" onClose.bind="closeChat"/>
+  <ChatPanel t-if="s.chatOpen" onClose.bind="closeChat" warehouses="s.warehouses" products="s.products"/>
   </div>
 </t>
 </templates>
