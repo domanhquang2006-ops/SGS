@@ -1,10 +1,11 @@
 /** @odoo-module **/
 
+import { session } from "@web/session";
 import { chatSend, transferCancel, transferConfirm, transferStatus } from "../core/contracts";
 import { registerFeature } from "../core/feature_registry";
 
-// Switch only after the four controllers and the AI tools pass integration tests.
-export const CHAT_API_READY = false;
+// Server capability, never a permission grant or an automatic opt-in.
+export const CHAT_API_READY = session.sgs_chat_api_ready === true;
 
 for (const [key, route, operation, contract] of [
     ["chat.send", "/sgs/chat/send", "write", chatSend],

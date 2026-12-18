@@ -47,7 +47,7 @@ test("C1 - dashboard opens, collapses and restores the session", async () => {
     await click(".sgs-assistant-toggle");
     await animationFrame();
     expect(".sgs-chat textarea").toHaveCount(1);
-    await click(".sgs-chat .welcome button:first-of-type");
+    await click(".sgs-chat .welcome .fa-bar-chart");
     await animationFrame();
     expect(".sgs-chat .assistant").toHaveText(/-3/);
     await click(".sgs-chat .close-chat");
@@ -137,4 +137,77 @@ test("C1 - never retry an uncertain write", async () => {
     expect(chat.state.draft).toBe("Tea");
     expect(chat.state.error.includes("private")).toBe(false);
     expect(chat.state.entries.length).toBe(0);
+});
+
+test("C2 - an unavailable API cannot receive chat input", async () => {
+    await makeMockEnv();
+    const chat = createChatSession({ call(key) {
+        expect(key).toBe("dashboard.summary");
+        return stock;
+    } }, false, () => "scope", false);
+    chat.selectMode(true);
+    expect(chat.live).toBe(false);
+    await chat.send("SKU-3");
+    expect(chat.state.entries.length).toBe(2);
+});
+
+test("C2 - local text stays local until a new empty conversation opts in", async () => {
+    await makeMockEnv();
+    const calls = [];
+    const chat = createChatSession({ call(key, params) {
+        calls.push([key, params]);
+        return key === "chat.send" ? reply : stock;
+    } }, false, () => "scope", true);
+    chat.state.draft = "private";
+    chat.selectMode(true);
+    expect(chat.live).toBe(false);
+    chat.state.draft = "";
+    await chat.send("SKU-3");
+    chat.selectMode(true);
+    expect(chat.live).toBe(false);
+    chat.clear();
+    chat.selectMode(true);
+    await chat.send("Tea");
+    expect(calls).toEqual([["dashboard.summary", {}], ["chat.send", { message: "Tea", history: [] }]]);
+    chat.clear();
+    expect(chat.live).toBe(false);
+});
+
+test("C2 - AI outage preserves input without retry or silent fallback", async () => {
+    await makeMockEnv();
+    const calls = [];
+    const chat = createChatSession({ call(key) {
+        calls.push(key);
+        return { status: "error", error_code: "AI_UNAVAILABLE", message: "private" };
+    } }, false, () => "scope", true);
+    chat.selectMode(true);
+    await chat.send("Tea");
+    expect(calls).toEqual(["chat.send"]);
+    expect(chat.state.draft).toBe("Tea");
+    expect(chat.state.error.includes("private")).toBe(false);
+    expect(chat.state.entries.length).toBe(0);
+});
+
+test("C2 - panel shows the active mode and reset restores local lookup", async () => {
+    patchWithCleanup(rpc, {
+        async _rpc(route, params, settings) {
+            if (route === "/sgs/home/summary") return stock;
+            if (route === "/sgs/chat/send") throw new Error("Unexpected chat send");
+            return super._rpc(route, params, settings);
+        },
+    });
+    const app = await mountWithCleanup(Dashboard);
+    await animationFrame();
+    const chat = app.env.services["sgs.chat_session"];
+    patchWithCleanup(chat, { available: true, selectMode(value) { chat.state.live = value; } });
+    await click(".sgs-assistant-toggle");
+    await animationFrame();
+    await click(".sgs-chat .sgs-mode");
+    await animationFrame();
+    expect(chat.state.live).toBe(true);
+    expect(".sgs-chat .fa-bar-chart").toHaveCount(0);
+    await click(".sgs-chat .meta button");
+    await animationFrame();
+    expect(chat.state.live).toBe(false);
+    expect(".sgs-chat .fa-bar-chart").toHaveCount(1);
 });

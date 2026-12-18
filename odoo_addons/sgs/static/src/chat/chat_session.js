@@ -39,15 +39,15 @@ function lookup(data, query) {
     return [title, ...lines].join("\n");
 }
 
-export function createChatSession(sgs, live = CHAT_API_READY, getScope = scope) {
-    const state = reactive({ entries: [], draft: "", busy: false, error: "" });
+export function createChatSession(sgs, live = false, getScope = scope, available = CHAT_API_READY) {
+    const state = reactive({ live, entries: [], draft: "", busy: false, error: "" });
     let owner = getScope();
     let sequence = 0;
 
     function clear() {
         sequence++;
         owner = getScope();
-        Object.assign(state, { entries: [], draft: "", busy: false, error: "" });
+        Object.assign(state, { live: false, entries: [], draft: "", busy: false, error: "" });
     }
 
     function checkScope() {
@@ -56,6 +56,13 @@ export function createChatSession(sgs, live = CHAT_API_READY, getScope = scope) 
             return false;
         }
         return true;
+    }
+
+    function selectMode(useAI) {
+        if (!checkScope() || state.busy || state.entries.length || state.draft) return;
+        if (typeof useAI !== "boolean" || (useAI && !available)) return;
+        state.live = useAI;
+        state.error = "";
     }
 
     async function send(value) {
@@ -69,7 +76,7 @@ export function createChatSession(sgs, live = CHAT_API_READY, getScope = scope) 
         state.error = "";
         state.draft = "";
         try {
-            const result = live
+            const result = state.live
                 ? await sgs.call("chat.send", { message, history })
                 : await sgs.call("dashboard.summary", {});
             if (!checkScope() || id !== sequence) return;
@@ -79,7 +86,7 @@ export function createChatSession(sgs, live = CHAT_API_READY, getScope = scope) 
                 });
             }
             const answer = { id: id * 2 + 1, role: "assistant" };
-            if (!live) {
+            if (!state.live) {
                 answer.content = lookup(result.data, message);
             } else if (result.status === "needs_input") {
                 answer.choices = result.data;
@@ -98,6 +105,10 @@ export function createChatSession(sgs, live = CHAT_API_READY, getScope = scope) 
                 return;
             }
             state.draft = message;
+            if (error.code === "AI_UNAVAILABLE" && !error.outcomeUnknown) {
+                state.error = _t("AI chưa sẵn sàng. Nội dung được giữ lại và chưa gửi lại.");
+                return;
+            }
             state.error = error.outcomeUnknown
                 ? _t("Chưa rõ kết quả. Kiểm tra đề xuất trước khi gửi lại.")
                 : _t("Không nhận được kết quả. Kiểm tra kết nối và thử lại.");
@@ -106,7 +117,7 @@ export function createChatSession(sgs, live = CHAT_API_READY, getScope = scope) 
             if (id === sequence) state.busy = false;
         }
     }
-    return { state, live, send, clear, checkScope };
+    return { state, available, get live() { return state.live; }, selectMode, send, clear, checkScope };
 }
 
 registry.category("services").add("sgs.chat_session", {
