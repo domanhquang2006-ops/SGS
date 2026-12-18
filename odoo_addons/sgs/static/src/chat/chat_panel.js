@@ -15,12 +15,15 @@ export class ChatPanel extends Component {
         this.input = useRef("composer");
         this.log = useRef("log");
         this.summary = _t("Tổng quan tồn kho");
-        this.hint = this.chat.live ? _t("Nhập câu hỏi…") : _t("Nhập mã SKU hoặc tên sản phẩm…");
         useEffect(() => {
             const log = this.log.el;
             log.scrollTop = log.scrollHeight;
         }, () => [this.s.entries.length, this.s.busy, this.s.error]);
         useEffect(() => { this.input.el.focus(); }, () => []);
+    }
+
+    get hint() {
+        return this.s.live ? _t("Nhập câu hỏi…") : _t("Nhập mã SKU hoặc tên sản phẩm…");
     }
 
     get length() {

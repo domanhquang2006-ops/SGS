@@ -21,6 +21,7 @@ services:
     ports:
       - "127.0.0.1:${ODOO_PORT:-8069}:8069"
     environment:
+      SGS_CHAT_API_ENABLED: ${SGS_CHAT_API_ENABLED:-0}
       HOST: ${POSTGRES_HOST:-db}
       PORT: ${POSTGRES_PORT:-5432}
       USER: ${POSTGRES_USER:-odoo}
