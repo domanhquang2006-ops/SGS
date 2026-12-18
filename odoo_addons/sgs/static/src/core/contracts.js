@@ -189,7 +189,7 @@ export function defineContract(validateInput, parseOk, parseNeedsInput = null) {
 // {"status":"ok","data":{"warehouses":[],"products":[]},"error_code":null,"message":"","correlation_id":"demo-1"}
 // {"status":"needs_input","data":null,"error_code":"INVALID_INPUT","message":"Which warehouse?","correlation_id":"demo-1"}
 // {"status":"error","data":null,"error_code":"ACCESS_DENIED","message":"","correlation_id":"demo-1"}
-// {"key":"chat.send","userOnly":true,"compatibility":"Clarifications carry a prompt with null data. Only known prompts may be displayed."}
+// {"key":"chat.send","userOnly":true,"compatibility":"Clarifications carry null or 1-20 product choices. Only known prompts may be displayed."}
 // {"status":"ok","data":{"reply":"OK","tools_used":[]},"error_code":null,"message":"","correlation_id":"demo-1"}
 // {"status":"needs_input","data":null,"error_code":"INVALID_INPUT","message":"Which warehouse?","correlation_id":"demo-1"}
 // {"status":"error","data":null,"error_code":"ACCESS_DENIED","message":"","correlation_id":"demo-1"}
@@ -212,9 +212,17 @@ export const dashboardSummary = defineContract((params) => {
 }, dashboardData);
 
 export const chatSend = defineContract(chatInput, chatData, (data) => {
-    // MVP clarification. A structured list of choices needs a defined schema first.
-    check(data === null);
-    return null;
+    if (data === null) return null;
+    check(Array.isArray(data) && data.length > 0 && data.length <= 20);
+    const ids = new Set();
+    return Array.from(data, (choice) => {
+        fields(choice, ["product_id", "code", "name"]);
+        const { product_id, code, name } = choice;
+        check(isId(product_id) && !ids.has(product_id) && text(name) && name.length <= 256);
+        check(code === null || code === false || (typeof code === "string" && code.length <= 128));
+        ids.add(product_id);
+        return { product_id, code: code || "", name };
+    });
 });
 
 export const transferConfirm = defineContract(proposalInput, transferData("confirm"));

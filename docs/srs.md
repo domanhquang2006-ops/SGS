@@ -5,6 +5,7 @@
 > **Owner:** Role 2 — Business Analysis & SRS *(xem [README.md](../README.md))*  
 > **Quy chuẩn tham chiếu:** IEEE Std 830-1998 / ISO/IEC/IEEE 29148:2018 & Bộ hướng dẫn D3 AntKing × ITC  
 > **Tài liệu liên kết:**  
+> - [Đối chiếu triển khai C.1](sgs-integration.md) — đã có tra cứu mã và tên qua Dashboard. Yêu cầu AI, thẻ xác nhận và liên kết phiếu vẫn cần nghiệm thu tích hợp.
 > - Tổng quan bài toán: [project_brief.md](./project_brief.md)  
 > - Phân tích nghiệp vụ & Swimlane: [business_analysis.md](./business_analysis.md)  
 > - Kiến trúc, thiết kế AI & kiểm chứng Odoo 19: [architecture.md](./architecture.md)  

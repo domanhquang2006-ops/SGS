@@ -1,0 +1,140 @@
+/** @odoo-module **/
+
+import { defineMailModels } from "@mail/../tests/mail_test_helpers";
+import { expect, test } from "@odoo/hoot";
+import { animationFrame, click } from "@odoo/hoot-dom";
+import { Deferred } from "@odoo/hoot-mock";
+import { makeMockEnv, mountWithCleanup, patchWithCleanup } from "@web/../tests/web_test_helpers";
+import { rpc } from "@web/core/network/rpc";
+import { createChatSession } from "@sgs/chat/chat_session";
+import { chatSend } from "@sgs/core/contracts";
+import { getFeature } from "@sgs/core/feature_registry";
+import { Dashboard } from "@sgs/dashboard/dashboard";
+
+defineMailModels();
+
+const stock = {
+    status: "ok", data: {
+        warehouses: [{ id: 2, name: "East" }],
+        products: [{ id: 3, sku: "SKU-3", name: "Tea", stock: { 2: [4, 7] } }],
+    }, message: "", error_code: null, correlation_id: "c1",
+};
+const reply = { ...stock, data: { reply: "Tea", tools_used: [] } };
+
+test("C1 - register each route once with its operation", () => {
+    for (const [key, operation, route] of [
+        ["chat.send", "write", "/sgs/chat/send"],
+        ["transfer.confirm", "write", "/sgs/proposal/confirm"],
+        ["transfer.cancel", "write", "/sgs/proposal/cancel"],
+        ["transfer.status", "read", "/sgs/proposal/status"],
+    ]) {
+        const feature = getFeature(key);
+        expect([feature.operation, feature.route]).toEqual([operation, route]);
+    }
+});
+
+test("C1 - dashboard opens, collapses and restores the session", async () => {
+    patchWithCleanup(rpc, {
+        async _rpc(route, params, settings) {
+            if (route !== "/sgs/home/summary") return super._rpc(route, params, settings);
+            expect(params).toEqual({});
+            return stock;
+        },
+    });
+    const app = await mountWithCleanup(Dashboard);
+    await animationFrame();
+    app.s.search = "tea";
+    await click(".sgs-assistant-toggle");
+    await animationFrame();
+    expect(".sgs-chat textarea").toHaveCount(1);
+    await click(".sgs-chat .welcome button:first-of-type");
+    await animationFrame();
+    expect(".sgs-chat .assistant").toHaveText(/-3/);
+    await click(".sgs-chat .close-chat");
+    await animationFrame();
+    expect(".sgs-chat").toHaveCount(0);
+    expect(app.s.search).toBe("tea");
+    await click(".sgs-assistant-toggle");
+    await animationFrame();
+    expect(".sgs-chat .assistant").toHaveCount(1);
+    await click(".sgs-chat .meta button");
+    await animationFrame();
+    expect(".sgs-chat .bubble").toHaveCount(0);
+});
+
+test("C1 - local SKU lookup reads only authorized dashboard data", async () => {
+    await makeMockEnv();
+    const chat = createChatSession({ call(key, args) {
+        expect(key).toBe("dashboard.summary");
+        expect(args).toEqual({});
+        return stock;
+    } }, false);
+    await chat.send(" sku-3 ");
+    expect(chat.state.entries[1].content.includes("East")).toBe(true);
+    expect(chat.state.entries[1].content.includes("-3")).toBe(true);
+});
+
+test("C1 - live chat forwards only the last ten previous messages", async () => {
+    const calls = [];
+    const chat = createChatSession({ call(key, params) {
+        calls.push({ key, params });
+        return reply;
+    } }, true);
+    await chat.send("   ");
+    await chat.send("x".repeat(2001));
+    for (let i = 0; i < 7; i++) await chat.send("item" + i);
+    expect(calls.length).toBe(7);
+    expect(calls[0]).toEqual({ key: "chat.send", params: { message: "item0", history: [] } });
+    expect(calls[6].params.history.length).toBe(10);
+    expect(calls[6].params.history[0]).toEqual({ role: "user", content: "item1" });
+});
+
+test("C1 - an in-flight send cannot be duplicated or leak to another company", async () => {
+    const hold = new Deferred();
+    let scope = 1, count = 0;
+    const chat = createChatSession({ call() { count++; return hold; } }, true, () => scope);
+    const sending = chat.send("Tea");
+    await chat.send("Tea");
+    scope = 2;
+    hold.resolve(reply);
+    await sending;
+    expect(count).toBe(1);
+    expect(chat.state.entries).toEqual([]);
+    expect(chat.state.busy).toBe(false);
+});
+
+test("C1 - access revocation removes earlier responses", async () => {
+    await makeMockEnv();
+    const responses = [reply, { status: "error", error_code: "ACCESS_DENIED", message: "private" }];
+    const chat = createChatSession({ call: () => responses.shift() }, true);
+    await chat.send("Tea");
+    await chat.send("Coffee");
+    expect(chat.state.entries.length).toBe(0);
+    expect(chat.state.error.includes("private")).toBe(false);
+    expect(Boolean(chat.state.error)).toBe(true);
+});
+
+test("C1 - allow only bounded, typed product choices", () => {
+    const choice = { product_id: 1, code: "SKU-1", name: "Tea" };
+    const parse = data => chatSend.validateOutput({ ...reply, status: "needs_input", message: "Which product?", data }, {});
+    expect(parse(null).data).toBe(null);
+    expect(parse([choice]).data).toEqual([choice]);
+    for (const data of [[], [choice, choice], [{ ...choice, action: "write" }],
+        [{ ...choice, product_id: false }], Array.from({ length: 21 }, (_, i) => ({ ...choice, product_id: i + 1 }))]) {
+        expect(() => parse(data)).toThrow(/INVALID_RESPONSE/);
+    }
+});
+
+test("C1 - never retry an uncertain write", async () => {
+    await makeMockEnv();
+    let count = 0;
+    const chat = createChatSession({ call() {
+        count++;
+        throw Object.assign(new Error("private"), { outcomeUnknown: true });
+    } }, true);
+    await chat.send("Tea");
+    expect(count).toBe(1);
+    expect(chat.state.draft).toBe("Tea");
+    expect(chat.state.error.includes("private")).toBe(false);
+    expect(chat.state.entries.length).toBe(0);
+});

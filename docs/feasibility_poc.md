@@ -10,8 +10,8 @@
 * **01 · Question:** Một module tối giản `odoo_addons/sgs` có cài đặt sạch trên Odoo 19 Community và giới hạn nhân viên Kho A chỉ đọc được `on_hand_qty`, `reserved_qty`, `unreserved_qty` tại Kho A (bị chặn khi hỏi Kho B) bằng `request.env.user` (không `sudo()`) được không?
 * **02 · Hypothesis:** Thực hiện được bằng cách kết hợp bảng cấu hình kho được phép theo user trên `sgs` và truy vấn `_read_group()` trên `stock.quant` (`owner_id = False`, phạm vi cây `lot_stock_id`).
 * **03 · Experiment:** Dựng môi trường Odoo 19 Community thử nghiệm với 2 kho (`WH-A`, `WH-B`), 2 tài khoản (`sgs_qa_staff_a`, `sgs_qa_manager_a`), chạy test truy vấn ORM và đối chiếu tổng tồn.
-* **04 · Evidence:** *Chưa thực thi — Chờ chạy thử trên môi trường Odoo 19 Community trước Session 5 (cập nhật kết quả `TC-SGS-001`, `TC-SGS-002`, `TC-SGS-006`).*
-* **05 · Decision:** *Đang chờ bằng chứng thực tế.*
+* **04 · Evidence:** C.1 cài mới và nâng cấp đạt 14/14 bài Python mỗi lượt. Tra cứu `SKU-B-01` trên Chrome trả số liệu tách theo hai kho được cấp. Xem [kết quả mục 13.1](tester.md).
+* **05 · Decision:** Có bằng chứng cài đặt và đọc tồn. Còn đối chiếu bộ tài khoản, dữ liệu một kho và các ca `TC-SGS-001`, `TC-SGS-002`, `TC-SGS-006` theo đúng kịch bản trước khi kết luận POC-01.
 
 ---
 

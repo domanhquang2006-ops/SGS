@@ -1,11 +1,12 @@
 /** @odoo-module **/
 
-import { Component, onMounted, useState } from "@odoo/owl";
+import { Component, onMounted, onPatched, useRef, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { _t } from "@web/core/l10n/translation";
 import { useService } from "@web/core/utils/hooks";
 import { dashboardSummary } from "../core/contracts";
 import { registerFeature } from "../core/feature_registry";
+import { ChatPanel } from "../chat/chat_panel";
 import { ProductSearch, ViewState, WarehousePicker } from "../components/controls";
 
 registerFeature({
@@ -15,19 +16,31 @@ registerFeature({
 
 export class Dashboard extends Component {
     static template = "sgs.Dashboard";
-    static components = { ProductSearch, ViewState, WarehousePicker };
+    static components = { ChatPanel, ProductSearch, ViewState, WarehousePicker };
     static props = ["*"];
 
     setup() {
+        this.chatButton = useRef("chatButton");
         this.sgs = useService("sgs");
         this.labels = { positive: _t("Còn hàng"), zero: _t("Hết hàng"), negative: _t("Tồn âm") };
         this.format = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
         this.s = useState({
-            warehouses: [], products: [], warehouse: "", search: "", filter: "",
+            chatOpen: false, warehouses: [], products: [], warehouse: "", search: "", filter: "",
             busy: true, error: "", time: "", detail: null,
         });
         this.requestId = 0;
+        onPatched(() => {
+            if (this.restoreChatFocus && !this.s.chatOpen) {
+                this.restoreChatFocus = false;
+                this.chatButton.el?.focus();
+            }
+        });
         onMounted(() => { this.load(); });
+    }
+
+    closeChat() {
+        this.restoreChatFocus = true;
+        this.s.chatOpen = false;
     }
 
     async load() {

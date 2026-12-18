@@ -1,7 +1,7 @@
 # SGS — Kế hoạch kiểm thử và hướng dẫn đảm bảo chất lượng
 
 > **Mã tài liệu:** QA-SGS-2026-V1.2
-> **Trạng thái:** Đã đồng bộ hoàn chỉnh theo SRS chuẩn `SDLC-SRS-SGS-2026-V1.2` (kế hoạch kiểm thử, chưa thực thi — toàn bộ ca ở trạng thái `Not Run`, riêng 2 ca tool AI Phase 2 chưa có thiết kế ở trạng thái `Blocked`).
+> **Trạng thái:** Có kết quả tự động C.1 tại mục 13.1. Giữ trạng thái từng ca nghiệm thu theo bằng chứng riêng của ca đó.
 > **Owner:** Huỳnh Vương Thanh Nhã — Quality & Verification (Main) *(xem [README.md](../README.md))*
 > **Phạm vi đồng bộ:** [srs.md](./srs.md) · [architecture.md](./architecture.md) · [business_analysis.md](./business_analysis.md) · [feasibility_poc.md](./feasibility_poc.md) · [project_plan_backlog.md](./project_plan_backlog.md)
 
@@ -37,8 +37,8 @@ Nguồn tham chiếu chính:
 | Quy trình nghiệp vụ 5 luồng To-Be và 6 quy tắc `BR-01..06` | `business_analysis.md` | Đã ban hành đồng bộ SRS |
 | Kiến trúc đề xuất, luồng đọc/ghi, `MVP-01..10`, kiểm chứng source Odoo 19 | `architecture.md` (Mục 18–20) | Đã đối chiếu source `19.0`, chờ chạy thực tế |
 | Lựa chọn AI Provider (`Google Gemini` Free Tier chính, `xAI Grok` dự phòng) | `srs.md`, `ai_research.md` | Đã chốt phương án, chờ xác nhận Mentor & POC |
-| Kế hoạch POC (`POC-01..04`) và Backlog 7 tuần (`SGS-13..47`) | `feasibility_poc.md`, `project_plan_backlog.md` | Đã lập kế hoạch, chờ thực thi từ Session 5 |
-| Mô-đun `odoo_addons/sgs`, môi trường Docker Odoo 19 Community & dữ liệu thử | Chưa khởi tạo code (`Session 5`) | Chưa triển khai / Chưa kiểm tra |
+| Kế hoạch POC và backlog | [feasibility_poc.md](feasibility_poc.md), [project_plan_backlog.md](project_plan_backlog.md) | Đã có bằng chứng một phần cho POC-01 |
+| Addon `sgs` trong Docker Odoo 19 | Cài mới, nâng cấp và kiểm thử trình duyệt | Đã chạy cục bộ, còn kiểm tra trên 5 máy |
 | Kết quả chạy kiểm thử thực tế (`TC-SGS-*`, `TC-PUR/SAL/BAR/REO/VAL-*`) | Chưa thực thi | Chưa kiểm tra (`Not Run`) |
 
 Các con số hiệu quả nêu trong tài liệu PDF gốc (như giảm chi phí lưu kho,
@@ -461,16 +461,26 @@ của tester, nằm ngoài RTM của `srs.md`**, nhằm phủ `FR-AUTH-003` và 
 
 ### 13.1. Vị trí kiểm thử tự động theo kiến trúc và backlog
 
-Đối chiếu mục 17.1 của `architecture.md` và task `SGS-17` trong
-`project_plan_backlog.md`:
+**Ngày 17/12/2026 · C.1 · Odoo 19 Community và PostgreSQL 16.** Đây là kết quả chạy cục bộ. Các ca nghiệp vụ cần dữ liệu và bằng chứng riêng.
 
-- `odoo_addons/sgs/tests/`: kiểm thử tự động (`TransactionCase` /
-  `HttpCase`) trong Odoo cho phân quyền 5 vai trò, `allowed_warehouse_ids`,
-  hợp đồng công cụ, vòng đời `sgs.transfer.proposal`, chống thực thi trùng,
-  tạo phiếu `draft`, `FIFO/AVCO`, Barcode Controller và Reorder 2 tầng.
+| Lớp | Cách chạy | Kết quả |
+| --- | --- | --- |
+| Python trên DB mới | `-i sgs --test-tags /sgs --stop-after-init` | 14/14, 0 lỗi |
+| Python từ bản Dashboard B lên C.1 | `-u sgs --test-tags /sgs --stop-after-init` | 14/14, 0 lỗi |
+| HOOT trên Chrome | Đăng nhập, mở `/web/tests`, chọn nhóm `@sgs` | 24/24 khi chạy lại. Lượt trước hai bài vượt 5 giây |
+| Gửi nhanh rồi thu gọn và mở lại | `SKU-B-01` trên DB có dữ liệu mẫu | Ô nhập trống, còn lịch sử. Hà Nội 220 − 30 = 190, TP.HCM 190 − 20 = 170 |
 
-Không tạo sẵn tệp hoặc thư mục rỗng chỉ để khớp cây khi mô-đun
-`odoo_addons/sgs` chưa được khởi tạo.
+`tests/test_auth.py` và `test_dashboard.py` kiểm tra phía Odoo. `static/tests/` gồm 12 bài dịch vụ, 4 bài Dashboard, 8 bài chat. Các phản hồi API giả lập trong HOOT chỉ kiểm tra hành vi trình duyệt. Chưa chứng minh kết nối AI và tạo phiếu xuyên suốt.
+
+**Kiểm tra lặp lại**
+
+1. Theo [README](../README.md), dùng một DB thử mới và một DB thử có bản trước. Chạy từng lệnh với đúng tên DB. Lưu dòng `odoo.tests.result`, phiên bản mã và kết quả HOOT. Tránh chạy thử trên DB dùng chung.
+2. Thử tài khoản nội bộ chưa có Chat User, có Chat User nhưng không kho, có đúng một kho và có cả hai kho. Phân biệt từ chối với mảng rỗng. Thu hồi quyền rồi gửi lại, kiểm tra lịch sử sau `ACCESS_DENIED`.
+3. Lọc kho, tìm tên trùng, tìm SKU chính xác, kiểm tra số âm, số 0, hàng ký gửi và kho khác công ty. So sánh từng kho với Odoo cùng thời điểm và cùng phạm vi.
+4. Kiểm tra Enter, Shift+Enter, bộ gõ tiếng Việt, Escape, xóa, tải lại trang, giới hạn 2.000 ký tự và màn hình rộng tối đa 960 px. Khi có yêu cầu đang chạy, không được gửi trùng hay hiển thị kết quả sau đổi phạm vi.
+5. Khi ghép API, kiểm tra thẻ chờ, thiếu quyền, hủy, hết hạn, nhấp đúp ở hai phiên và mất phản hồi sau xác nhận. Đối chiếu số phiếu, trạng thái và tồn kho, xem [luồng tích hợp](sgs-integration.md).
+
+**Nghiệm thu SGS-13** — ghi một dòng cho mỗi máy, kèm phiên bản mã, kết quả khởi động, cài mới, nâng cấp, kiểm tra dữ liệu sau mở lại và liên kết bằng chứng đã che bí mật. Cần đủ 5 máy độc lập. Không dùng một lượt chạy lặp lại trên cùng máy thay cho 5 thành viên.
 
 ### 13.2. Quy ước trạng thái ca kiểm thử
 

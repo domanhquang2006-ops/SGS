@@ -2,7 +2,9 @@
 
 > **Đề tài:** Xây dựng hệ thống quản lý chuỗi cung ứng (SCM) và kho vận thông minh cho doanh nghiệp bán lẻ / thương mại điện tử (mô hình Tổng kho Phân phối cho Siêu thị, Chuỗi bán lẻ & Kênh TMĐT).  
 > **Khóa học:** Chuyên đề Python — ITC × AntKing Group (2026)  
-> **Giai đoạn hiện tại:** D3 — Pre-Development Documentation (Hạn nộp: Chủ nhật 13/12/2026)
+> **Bản phát triển C.1 · 17/12/2026** — Đã chạy Dashboard và tra cứu theo mã/tên trong Odoo. Chat dùng dữ liệu thật của phiên đăng nhập. Chưa bật AI hoặc xác nhận điều chuyển trên giao diện.
+>
+> [Cách ghép tính năng và sơ đồ](docs/sgs-integration.md) · [Cây mã nguồn tại mục 17](docs/architecture.md) · [Kiểm thử tại mục 13](docs/tester.md)
 
 ---
 
@@ -50,9 +52,13 @@ SGS/
 ├── AGENTS.md                              # Quy tắc kỹ thuật & bảo mật cho AI coding agents / thành viên
 ├── .gitignore                             # Chặn .env, API keys, cache Python, filestore
 ├── .env.example                           # Mẫu biến môi trường (DB, Odoo 19, GEMINI_API_KEY, GROK_API_KEY)
+├── odoo_addons/sgs/                      # Addon Odoo, giao diện OWL và kiểm thử
 ├── report/
+│   ├── D3.pdf
+│   ├── D4.pdf
 │   └── Hệ thống SCM và Kho vận Thông minh trên Odoo & AI-1.pdf
 └── docs/
+    ├── sgs-integration.md                 # Dashboard, Chat, API, luồng nghiệp vụ và bàn giao
     ├── project_brief.md                   # Tóm tắt dự án & phạm vi
     ├── business_analysis.md               # Phân tích nghiệp vụ As-Is/To-Be, Actors, Rules & Swimlane
     ├── srs.md                             # Đặc tả yêu cầu phần mềm SRS (ánh xạ Phase 1 MVP & Phase 2 SCM)
@@ -65,17 +71,50 @@ SGS/
     └── jira_backlog_sgs.csv               # File CSV chuẩn để import thẳng Backlog lên Jira
 ```
 
-*(Thư mục `odoo_addons/sgs/` sẽ được khởi tạo khi bắt đầu lập trình ở Session 5 theo đúng nguyên tắc trong `architecture.md` và `tester.md`.)*
+## 5. Chạy trên máy phát triển với Docker Compose (SGS-13)
 
----
+Hướng dẫn này dùng gói `docker-compose.yml` của SGS-13 ở thư mục gốc. Kiểm tra tệp đã có trên nhánh đang dùng trước khi chạy. Mỗi thành viên có dữ liệu riêng. Chỉ trình duyệt trên máy đó truy cập được. C.1 cần `base`, `web`, `stock` theo [manifest](odoo_addons/sgs/__manifest__.py), chưa cần khóa AI.
 
-## 5. Hướng dẫn Chuẩn bị Môi trường (Development Setup)
+### 5.1. Chuẩn bị một lần
 
-1. **Yêu cầu:** Python `3.10+` (`3.12` khuyến nghị cho Odoo 19), PostgreSQL `15+` (hoặc Docker + Docker Compose), mã nguồn Odoo 19 Community và API Key Gemini / Grok.
-2. **Tạo file cấu hình cục bộ từ mẫu:**
-   ```bash
-   cp .env.example .env
-   ```
-   Điền `POSTGRES_*`, `ODOO_ADMIN_PASSWD`, `GEMINI_API_KEY` (chính) và `GROK_API_KEY` (dự phòng) vào `.env`. **Tuyệt đối không commit `.env` lên Git.**
-3. **Khởi chạy & cài đặt module (từ Session 5):** Thiết lập `docker-compose.yml` mount `odoo_addons/`, cài các module chuẩn (`stock`, `purchase`, `sale_management`, `stock_account`) và cài custom addon `sgs`.
+1. Mở Docker Desktop ở chế độ Linux containers. Cần hai image `odoo:19.0` và `postgres:16`. Mở PowerShell tại thư mục có README này.
+2. Nếu chưa có `.env`, chạy lệnh bên dưới để sao chép mẫu. Đặt hai chuỗi ngẫu nhiên dài, khác nhau cho `POSTGRES_PASSWORD` và `ODOO_ADMIN_PASSWD` trước khi chạy. Dùng chữ Latin, số, dấu gạch dưới hoặc gạch ngang. Không dùng giá trị mẫu và không đưa `.env` vào Git.
+3. Giữ `POSTGRES_HOST=db`, `POSTGRES_PORT=5432`. Dùng `POSTGRES_DB=sgs_odoo19` làm tên khi tạo dữ liệu trên giao diện. PostgreSQL khởi tạo DB hệ thống `postgres` để Odoo tự tạo DB ứng dụng. Nếu đổi tên, thay tên ở các lệnh dưới. Nếu cổng 8069 đang bận, đổi `ODOO_PORT` và mở đúng cổng mới.
 
+```powershell
+if (-not (Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -Destination .env }
+```
+
+### 5.2. Khởi động và cài SGS
+
+```powershell
+docker compose config --quiet
+docker compose up -d --wait
+docker compose ps
+docker compose exec web ls /mnt/extra-addons/sgs
+```
+
+1. Mở [trang quản lý cơ sở dữ liệu](http://127.0.0.1:8069/web/database/manager). Chọn tạo DB mới nếu chưa có. Nhập `ODOO_ADMIN_PASSWD` vào Master Password, đặt tên `sgs_odoo19` và chọn email, mật khẩu riêng cho người quản trị Odoo. Mật khẩu PostgreSQL chỉ dùng cho kết nối giữa hai container.
+2. Đăng nhập, mở **Ứng dụng**, tìm `sgs` rồi kích hoạt **SGS - Smart SCM & Warehouse**. Nếu thiếu, bật chế độ nhà phát triển, cập nhật danh sách ứng dụng và bỏ bộ lọc mặc định.
+3. Hoặc dùng lệnh cài dưới đây trên DB vừa tạo thay cho nút kích hoạt. Chỉ khởi động lại dịch vụ sau khi lệnh cài kết thúc thành công.
+
+```powershell
+docker compose stop web
+docker compose run --rm web odoo -d sgs_odoo19 -i sgs --stop-after-init --no-http
+docker compose up -d --wait web
+```
+
+4. Trong **Cài đặt → Người dùng**, chọn tài khoản nội bộ thử, cấp quyền đọc Tồn kho, **SGS Chat → Chat User** và **Allowed Warehouses** thuộc công ty hiện tại. Lưu và tải lại. Mở [SGS → Tổng quan](http://127.0.0.1:8069/odoo/sgs-home), chọn **Trợ lý SGS**. Thử **Tổng quan tồn kho** hoặc nhập một mã `SKU-` đang có. Máy mới có thể chưa có kho được cấp hoặc sản phẩm phù hợp. Xem [điều kiện dữ liệu](docs/sgs-integration.md).
+
+### 5.3. Sau khi đổi mã
+
+Chỉ sửa Python thì khởi động lại `web`. Khi sửa XML, quyền, manifest hoặc danh sách tài nguyên, nâng cấp DB thử đã cài rồi tải lại trang bằng Ctrl+F5.
+
+```powershell
+docker compose stop web
+docker compose run --rm web odoo -d sgs_odoo19 -u sgs --stop-after-init --no-http
+docker compose up -d --wait web
+docker compose logs --tail 50 web
+```
+
+Dùng `docker compose stop` để tạm dừng và `docker compose up -d --wait` để mở lại. Giữ cả hai volume dữ liệu. Sửa biến mật khẩu PostgreSQL trong cấu hình không tự đổi mật khẩu của DB đã tồn tại. Đây là môi trường phát triển cục bộ. Không công khai cổng hoặc dùng lại bí mật thử khi triển khai thật.
