@@ -4,6 +4,8 @@
     "depends": ["base", "web", "stock"],
     "data": [
         "security/sgs_groups.xml",
+        "security/ir.model.access.csv",
+        "security/transfer_rules.xml",
         "views/res_users_views.xml",
         "views/dashboard.xml",
     ],

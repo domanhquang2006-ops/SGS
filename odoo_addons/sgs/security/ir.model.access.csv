@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_sgs_transfer_proposal_chat,sgs.transfer.proposal.chat,model_sgs_transfer_proposal,sgs.group_sgs_chat_user,1,0,0,0
+access_sgs_transfer_proposal_approver,sgs.transfer.proposal.approver,model_sgs_transfer_proposal,sgs.group_sgs_transfer_approver,1,1,1,0
