@@ -1,0 +1,55 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-odoo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d postgres"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  web:
+    image: odoo:19.0
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${ODOO_PORT:-8069}:8069"
+    environment:
+      HOST: ${POSTGRES_HOST:-db}
+      PORT: ${POSTGRES_PORT:-5432}
+      USER: ${POSTGRES_USER:-odoo}
+      PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      ODOO_ADMIN_PASSWD: ${ODOO_ADMIN_PASSWD:?Set ODOO_ADMIN_PASSWD}
+    volumes:
+      - filestore:/var/lib/odoo
+      - ./odoo_addons:/mnt/extra-addons:ro
+    # The stock entrypoint reads database credentials but not admin_passwd.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        umask 077
+        case "$$ODOO_ADMIN_PASSWD" in
+          *[!a-zA-Z0-9_-]*) echo "Use letters, digits, _ or - for ODOO_ADMIN_PASSWD" >&2; exit 1 ;;
+        esac
+        export ODOO_RC=/tmp/sgs-odoo.conf
+        printf '[options]\naddons_path = /mnt/extra-addons\ndata_dir = /var/lib/odoo\nadmin_passwd = %s\n' "$$ODOO_ADMIN_PASSWD" > "$$ODOO_RC"
+        unset ODOO_ADMIN_PASSWD
+        exec /entrypoint.sh "$$@"
+      - sgs
+    command: ["odoo"]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8069/web/health', timeout=3).close()"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  pgdata:
+  filestore:
