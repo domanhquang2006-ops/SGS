@@ -52,7 +52,7 @@ System Prompt được nạp cố định phía server (người dùng không th
 ---
 
 ## 4. Quản lý Trạng thái Hội thoại, Bảo mật & Chịu lỗi (Failure Modes)
-1. **Lưu trữ lịch sử hội thoại:** Lưu trong model nội bộ `sgs.chat.session` và `sgs.chat.message` gắn với `user_id` (Record Rule chỉ cho phép người dùng đọc phiên của chính mình).
+1. **Lịch sử hội thoại.** C.1 dùng `sgs.chat_session` trong bộ nhớ trình duyệt, giữ tối đa 40 tin và xóa khi tải lại. Chế độ tra cứu cục bộ không gửi câu hỏi tới AI. Khi bật API, trình duyệt gửi tối đa 10 tin trước đó cho Odoo. Việc lưu dài hạn bằng `sgs.chat.session` và `sgs.chat.message` là phương án nghiên cứu cần quy tắc sở hữu và thời hạn lưu. [Xem kiến trúc](sgs-integration.md).
 2. **Cửa sổ ngữ cảnh tối thiểu:** Chỉ gửi System Prompt + `6–10` lượt tin nhắn gần nhất + định nghĩa Tool được phép theo vai trò của `env.user`. Tuyệt đối không gửi API Key, mật khẩu, dữ liệu cá nhân ngoài phạm vi hay giá vốn khi user không có quyền.
 3. **Bảng xử lý Failure Modes:**
 

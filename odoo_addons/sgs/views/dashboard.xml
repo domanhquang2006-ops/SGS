@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_dashboard" model="ir.actions.client">
+        <field name="name">Tổng quan kho</field>
+        <field name="tag">sgs.dashboard</field>
+        <field name="path">sgs-home</field>
+    </record>
+    <menuitem id="menu_sgs_root" name="SGS" sequence="1" groups="sgs.group_sgs_chat_user"/>
+    <menuitem id="menu_dashboard" name="Tổng quan" parent="menu_sgs_root" sequence="1"
+              action="action_dashboard" groups="sgs.group_sgs_chat_user"/>
+</odoo>

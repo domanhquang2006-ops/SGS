@@ -3,6 +3,7 @@
 > **Nhóm thực hiện:** **SGSiverTeam** (5 thành viên — xem [README.md](../README.md))  
 > **Owner:** Lê Duy Khánh — Team Leader & Business/Product (Main)  
 > **Nguồn định hướng:** [Báo cáo đề tài gốc PDF](../report/H%E1%BB%87%20th%E1%BB%91ng%20SCM%20v%C3%A0%20Kho%20v%E1%BA%ADn%20Th%C3%B4ng%20minh%20tr%C3%AAn%20Odoo%20%26%20AI-1.pdf) · Bộ hướng dẫn D3 AntKing × ITC (Slide 7 & Slide 8)
+> **Bản phát triển ngày 17/12/2026** — Đã chạy [Dashboard và Trợ lý SGS](sgs-integration.md) trên Odoo 19 với dữ liệu kho. Phần AI và đề xuất điều chuyển là mục tiêu tích hợp kế tiếp.
 
 ---
 
@@ -43,7 +44,7 @@
 ## 4. Phạm vi 2 Giai đoạn & Loại trừ (Scope & Out of Scope)
 * **Trong phạm vi — Phase 1 (MVP Lõi, Tuần 1–2 / S5–S8):** Module `odoo_addons/sgs` trên Odoo 19 Community với 2 kho (`WH-A`, `WH-B`), phân quyền theo kho, Chat UI OWL, 3 AI Tools (`find_products`, `get_stock_summary`, `prepare_transfer_draft`), `sgs.transfer.proposal` (hiệu lực 10 phút, chống gửi trùng), tạo `stock.picking` trạng thái `draft` và fallback khi AI lỗi (`MVP-01..10`, `TC-SGS-001..012`).
 * **Trong phạm vi — Phase 2 (Full SCM, Tuần 3–6 / S9–S16):** Mở rộng 3 kho (`WH-CENTRAL`, `WH-HN`, `WH-HCM` + `Transit`), `Purchase`, `Sales` phân phối đa kho, `Custom Barcode Community`, định giá `FIFO/AVCO`, `Smart Reordering Rules 2 tầng`, và mở rộng AI Tools Phase 2 theo phân quyền 5 vai trò.
-* **Ngoài phạm vi khóa học (Out of Scope):** *Prophet/XGBoost*, *Vector DB/RAG*, *Celery/Redis*, *PostgreSQL Read Replica*, *kết nối API sàn TMĐT thật / ERP Siêu thị ngoài*, *GPS/3PL*, *MRP/BOM* và *AI tự Validate/Confirm chứng từ* (chi tiết xem [srs.md](./srs.md#13-phạm-vi-loại-trừ-out-of-scope-cho-khóa-học-15-buổi)).
+* **Ngoài phạm vi khóa học (Out of Scope):** *Prophet/XGBoost*, *Vector DB/RAG*, *Celery/Redis*, *PostgreSQL Read Replica*, *kết nối API sàn TMĐT thật / ERP Siêu thị ngoài*, *GPS/3PL*, *MRP/BOM* và *AI tự Validate/Confirm chứng từ* (chi tiết xem bảng Scope List tại [srs.md](./srs.md#13-scope-list--phạm-vi-sản-phẩm-theo-nhóm-chức-năng-in-scope--out-of-scope)).
 
 ---
 

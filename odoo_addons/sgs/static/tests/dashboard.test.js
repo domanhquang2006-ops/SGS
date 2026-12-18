@@ -1,0 +1,73 @@
+/** @odoo-module **/
+
+import { defineMailModels } from "@mail/../tests/mail_test_helpers";
+import { expect, test } from "@odoo/hoot";
+import { animationFrame } from "@odoo/hoot-dom";
+import { mountWithCleanup, patchWithCleanup } from "@web/../tests/web_test_helpers";
+import { rpc } from "@web/core/network/rpc";
+import { Dashboard } from "@sgs/dashboard/dashboard";
+
+defineMailModels();
+
+const data = {
+    warehouses: [{ id: 1, name: "A" }, { id: 2, name: "B" }],
+    products: [{ id: 9, sku: "SKU-9", name: "Tea", stock: { 1: [7, 2], 2: [1, 3] } }],
+};
+
+async function mountDashboard(...responses) {
+    patchWithCleanup(rpc, {
+        async _rpc(route, params, settings) {
+            if (route !== "/sgs/home/summary") return super._rpc(route, params, settings);
+            expect(params).toEqual({});
+            const next = responses.shift();
+            return {
+                status: next ? "ok" : "error", data: next,
+                error_code: next ? null : "ACCESS_DENIED", message: "internal",
+                correlation_id: "dashboard-test",
+            };
+        },
+    });
+    const app = await mountWithCleanup(Dashboard);
+    await animationFrame();
+    return app;
+}
+
+test("SGS27 - switching warehouse preserves signed stock and closes details", async () => {
+    const app = await mountDashboard(data);
+    expect(app.report.list[0].available).toBe(3);
+    app.s.detail = 9;
+    app.selectWarehouse("2");
+    await animationFrame();
+    expect(app.s.detail).toBe(null);
+    expect(app.report.list[0].available).toBe(-2);
+    expect(".inventory .negative").toHaveCount(1);
+});
+
+test("SGS27 - access loss clears previous stock and retry restores authorized data", async () => {
+    const app = await mountDashboard(data, null, data);
+    await app.load();
+    await animationFrame();
+    expect(".inventory").toHaveCount(0);
+    expect("[role=alert]").toHaveCount(1);
+    expect(app.s.error.includes("internal")).toBe(false);
+    await app.load();
+    await animationFrame();
+    expect(".inventory").toHaveCount(1);
+});
+
+test("SGS28 - no warehouse shows an empty state without totals", async () => {
+    await mountDashboard({ warehouses: [], products: [] });
+    expect(".metrics").toHaveCount(0);
+    expect(".sgs-dashboard [role=status]").toHaveCount(1);
+});
+
+test("SGS28 - search filters rows without changing stock totals", async () => {
+    const app = await mountDashboard(data);
+    app.search("coffee");
+    await animationFrame();
+    expect(".inventory tbody tr").toHaveCount(0);
+    expect(app.report.size).toBe(1);
+    app.search(" tea ");
+    await animationFrame();
+    expect(".inventory tbody tr").toHaveCount(1);
+});

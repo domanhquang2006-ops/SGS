@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+<t t-name="sgs.Dashboard">
+  <div class="sgs-workspace" t-att-class="{'has-chat': s.chatOpen}">
+  <div class="sgs-dashboard"><main>
+    <header>
+      <div><h1>Tổng quan kho</h1>
+        <small><t t-if="s.time">Cập nhật lúc</t> <t t-esc="s.time"/></small>
+      </div>
+      <nav>
+        <WarehousePicker t-if="s.warehouses.length" warehouses="s.warehouses"
+                         value="s.warehouse" onChange.bind="selectWarehouse"/>
+        <button title="Làm mới" aria-label="Làm mới" t-att-disabled="s.busy" t-on-click="load"><i t-att-class="'fa fa-refresh ' + (s.busy ? 'fa-spin' : '')"/></button>
+        <button class="sgs-assistant-toggle" t-ref="chatButton" t-att-aria-expanded="s.chatOpen.toString()"
+                t-on-click="() => this.s.chatOpen = !this.s.chatOpen">
+          <i class="fa fa-comments-o" aria-hidden="true"/> Trợ lý SGS
+        </button>
+      </nav>
+    </header>
+    <ViewState t-if="s.busy" kind="'loading'" message.translate="Đang tải tồn kho…"/>
+    <ViewState t-elif="s.error" kind="'error'" message="s.error" onRetry.bind="load"/>
+    <ViewState t-elif="!s.warehouses.length" kind="'empty'"
+               message.translate="Chưa có kho được cấp quyền trong công ty này."/>
+    <ViewState t-elif="!s.products.length" kind="'empty'"
+               message.translate="Chưa có mã hàng thuộc phạm vi báo cáo."/>
+    <t t-else="">
+      <t t-set="r" t-value="report"/>
+      <section class="metrics">
+        <article t-foreach="r.cards" t-as="c" t-key="c[0]">
+          <div t-att-class="'symbol ' + c[3]"><i t-att-class="'fa fa-' + c[2]"/></div>
+          <div><span t-esc="c[0]"/><strong t-esc="fmt(c[1])"/></div>
+        </article>
+      </section>
+      <section class="charts">
+        <article>
+          <div class="sub"><h2>Tồn kho theo sản phẩm</h2><div class="legend">
+            <span><b class="dot positive"/>Chưa giữ chỗ</span><span><b class="dot held"/>Đã giữ chỗ</span>
+          </div></div>
+          <div class="bars" t-if="r.top.length">
+            <div class="bar" t-foreach="r.top" t-as="p" t-key="p.id">
+              <span t-esc="p.sku"/>
+              <div class="track">
+                <div class="fill" t-att-style="'width:' + 100*p.qty/r.top[0].qty + '%'">
+                  <div class="positive" t-att-style="'width:' + 100*Math.min(1,Math.max(0,p.available/p.qty)) + '%'"/>
+                </div>
+              </div>
+              <strong t-esc="fmt(p.qty)"/>
+            </div>
+          </div>
+          <div class="blank" t-else="">Không có sản phẩm tồn dương tại kho này.</div>
+          <small>Tối đa 5 mã có tồn thực tế cao nhất · Đơn vị tính chung</small>
+        </article>
+        <article>
+          <h2>Trạng thái tồn kho</h2>
+          <div class="breakdown" t-if="r.size">
+            <div class="ring" t-att-style="r.ring"><div><strong t-esc="r.size"/>mã hàng</div></div>
+            <div class="statuses">
+              <button t-foreach="r.categories" t-as="c" t-key="c.key"
+                t-att-aria-pressed="s.filter === c.key"
+                t-on-click="() => this.s.filter = this.s.filter === c.key ? '' : c.key">
+                <b t-att-class="'dot ' + c.key"/><span t-esc="c.name"/><strong t-esc="c.n"/>
+              </button>
+            </div>
+          </div>
+          <small>Dựa trên số lượng chưa giữ chỗ</small>
+        </article>
+      </section>
+      <article class="inventory">
+        <div class="sub">
+          <h2>Chi tiết tồn kho <small t-esc="r.list.length"/></h2>
+          <nav><ProductSearch value="s.search" onInput.bind="search"/>
+            <select t-model="s.filter" aria-label="Lọc trạng thái">
+              <option value="">Mọi trạng thái</option>
+              <option t-foreach="r.categories" t-as="c" t-key="c.key" t-att-value="c.key" t-esc="c.name"/>
+            </select>
+          </nav>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Sản phẩm</th><th>Mã SKU</th><th>Tồn thực tế</th><th>Đã giữ chỗ</th><th>Chưa giữ chỗ</th><th>Trạng thái</th></tr></thead>
+            <tbody>
+              <t t-foreach="r.list" t-as="p" t-key="p.id">
+                <tr>
+                  <td><button class="product" t-att-aria-expanded="s.detail === p.id"
+                      t-on-click="() => this.s.detail = this.s.detail === p.id ? null : p.id">
+                    <i t-att-class="'fa fa-angle-' + (s.detail === p.id ? 'down' : 'right')"/>
+                    <t t-esc="p.name"/></button></td>
+                  <td t-esc="p.sku"/><td t-esc="fmt(p.qty)"/><td t-esc="fmt(p.held)"/>
+                  <td><strong t-esc="fmt(p.available)"/></td>
+                  <td><span t-att-class="'tag ' + p.key" t-esc="label(p.key)"/></td>
+                </tr>
+                <t t-if="s.detail === p.id">
+                  <tr class="detail" t-foreach="p.parts" t-as="part" t-key="part.id">
+                    <td colspan="2" t-esc="part.name"/><td t-esc="fmt(part.qty)"/>
+                    <td t-esc="fmt(part.held)"/><td t-esc="fmt(part.available)"/><td/>
+                  </tr>
+                </t>
+              </t>
+            </tbody>
+          </table>
+        </div>
+        <ViewState t-if="!r.list.length" kind="'empty'" message.translate="Không tìm thấy sản phẩm phù hợp."/>
+      </article>
+      <footer>Vị trí Stock và vị trí nội bộ con đang hoạt động · SKU-* cùng đơn vị, không theo lô hoặc sê-ri · Loại trừ hàng ký gửi</footer>
+    </t>
+  </main></div>
+  <ChatPanel t-if="s.chatOpen" onClose.bind="closeChat"/>
+  </div>
+</t>
+</templates>

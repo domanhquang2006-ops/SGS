@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <t t-name="sgs.WarehousePicker">
+    <select aria-label="Chọn kho" t-on-change="ev => props.onChange(ev.target.value)">
+      <option value="" t-att-selected="!props.value">Tất cả kho</option>
+      <option t-foreach="props.warehouses" t-as="w" t-key="w.id" t-att-value="w.id"
+              t-att-selected="w.id.toString() === props.value" t-esc="w.name"/>
+    </select>
+  </t>
+  <t t-name="sgs.ProductSearch">
+    <label class="query"><i class="fa fa-search" aria-hidden="true"/>
+      <input type="search" aria-label="Tìm sản phẩm" placeholder="Tìm mã hoặc tên sản phẩm"
+             t-att-value="props.value" t-on-input="ev => props.onInput(ev.target.value)"/>
+    </label>
+  </t>
+  <t t-name="sgs.ViewState">
+    <div class="blank" t-att-role="props.kind === 'error' ? 'alert' : 'status'">
+      <span t-esc="props.message"/>
+      <button t-if="props.onRetry" t-on-click="props.onRetry">Thử lại</button>
+    </div>
+  </t>
+</templates>

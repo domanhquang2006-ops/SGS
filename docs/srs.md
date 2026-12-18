@@ -5,6 +5,7 @@
 > **Owner:** Role 2 — Business Analysis & SRS *(xem [README.md](../README.md))*  
 > **Quy chuẩn tham chiếu:** IEEE Std 830-1998 / ISO/IEC/IEEE 29148:2018 & Bộ hướng dẫn D3 AntKing × ITC  
 > **Tài liệu liên kết:**  
+> - [Đối chiếu triển khai C.1](sgs-integration.md) — đã có tra cứu mã và tên qua Dashboard. Yêu cầu AI, thẻ xác nhận và liên kết phiếu vẫn cần nghiệm thu tích hợp.
 > - Tổng quan bài toán: [project_brief.md](./project_brief.md)  
 > - Phân tích nghiệp vụ & Swimlane: [business_analysis.md](./business_analysis.md)  
 > - Kiến trúc, thiết kế AI & kiểm chứng Odoo 19: [architecture.md](./architecture.md)  
@@ -39,8 +40,27 @@ Tài liệu SRS đặc tả các yêu cầu chức năng, phi chức năng, tác
 | **SO (Sale Order)** | Đơn bán hàng / phân phối **đầu ra** — đơn Siêu thị, Chuỗi bán lẻ hoặc Kênh TMĐT đặt nhập hàng từ kho của mình. |
 | **Human-in-the-loop** | Nguyên tắc AI chỉ tạo đề xuất (`sgs.transfer.proposal` / nháp); người dùng phải xác nhận trên giao diện trước khi ghi vào Odoo. |
 
-### 1.3. Phạm vi loại trừ (Out of Scope cho khóa học 15 buổi)
-Nhằm giữ đúng phạm vi khả thi trong Session 5–19 (đồng bộ mục 18.4 `architecture.md` & mục 4.2 `tester.md`), các hạng mục nâng cao nêu trong tài liệu PDF gốc như *Prophet/XGBoost*, *Vector DB/RAG*, *Celery/Redis*, *PostgreSQL Read Replica*, *kết nối API sàn TMĐT ngoài/ERP Siêu thị thật*, *GPS/3PL*, *MRP/BOM* và *AI tự Validate/Confirm chứng từ* không nằm trong phạm vi triển khai bắt buộc, trừ khi có quyết định bổ sung chính thức từ Mentor.
+### 1.3. Scope List — Phạm vi Sản phẩm theo Nhóm Chức năng (In Scope / Out of Scope)
+Bảng dưới đây định nghĩa toàn bộ phạm vi sản phẩm dự kiến bàn giao và các hạng mục loại trừ cho khóa học 7 tuần (nhất quán với 12 Epics và 4 Sprint trên Jira):
+
+| Functional Group | Feature | Description | Scope | Priority |
+| :--- | :--- | :--- | :--- | :---: |
+| **1. Hạ tầng & Đóng gói** (`EPIC-INFRA`) | Môi trường Docker Odoo 19 & Addon `sgs` | Dựng Docker Compose (Odoo 19 Community + PostgreSQL) và đóng gói custom module `odoo_addons/sgs` cài mới/upgrade sạch. | **In Scope (MVP)** | High |
+| **2. Xác thực & Phân quyền** (`EPIC-AUTH`) | Phân quyền theo kho & 5 vai trò | Kiểm soát truy cập theo `allowed_warehouse_ids` trên `env.user`; tách 5 vai trò (`Admin`, `SCM`, `Purchase`, `Sales`, `WH`) và ẩn giá vốn với Kho/Sales. | **In Scope (MVP & Phase 2)** | High |
+| **3. Sản phẩm & Đa kho** (`EPIC-PRODUCT`, `EPIC-WH`) | Quản lý SKU/Barcode & Đa kho | Quản lý sản phẩm lưu kho (`consu` + `is_storable=True`, unique Barcode); tách bạch 2 kho MVP (`WH-A`, `WH-B`) và mở rộng 3 kho (`WH-CENTRAL`, `WH-HN`, `WH-HCM`) + `Transit`. | **In Scope (MVP & Phase 2)** | High |
+| **4. Trợ lý AI Chatbot** (`EPIC-AI`) | Chat UI OWL & Tra cứu tồn kho | Khung chat tích hợp trong Odoo Backend (Gemini chính, Grok fallback); gọi `find_products`, `get_stock_summary` theo quyền `env.user`, hỏi lại khi mơ hồ. | **In Scope (MVP)** | High |
+| **4. Trợ lý AI Chatbot** (`EPIC-AI`) | Đề xuất điều chuyển nháp có xác nhận | Gọi `prepare_transfer_draft` tạo `sgs.transfer.proposal` (TTL 10 phút, chống trùng); chỉ tạo `stock.picking` trạng thái `draft` sau khi người dùng bấm Xác nhận. | **In Scope (MVP)** | High |
+| **4. Trợ lý AI Chatbot** (`EPIC-AI`) | AI Tools Phase 2 (Cảnh báo, Giá vốn, RFQ) | Hỏi cảnh báo thiếu hàng, tra cứu giá vốn (theo quyền Manager/Purchase) và đề xuất tạo nháp `RFQ` có bước xác nhận. | **In Scope (Phase 2)** | Medium |
+| **5. Mua hàng Đầu vào** (`EPIC-PURCHASE`) | Quản lý NCC, RFQ/PO & Nhập từng phần | Lập `RFQ/PO` nhập hàng từ NCC về `WH-CENTRAL`; Confirm PO sinh phiếu nhập kho; hỗ trợ nhập đủ và tách `Backorder`. | **In Scope (Phase 2)** | High |
+| **6. Phân phối Đa kho** (`EPIC-SALES`) | Lập SO đa kho & Chặn xuất âm | Chọn kho vùng còn tồn khả dụng khi tạo `SO` cho Siêu thị/TMĐT; giữ chỗ `Reserved` khi Confirm và chặn `Validate` vượt tồn khả dụng. | **In Scope (Phase 2)** | High |
+| **7. Định giá & Kiểm kê** (`EPIC-VALUATION`) | Định giá FIFO/AVCO & Kiểm kê có duyệt | Cấu hình song song `FIFO` và `AVCO` theo `product.category`, ghi nhận `COGS`; khóa nút `Apply` kiểm kê chỉ cho `SCM Manager` kèm lý do bắt buộc. | **In Scope (Phase 2)** | High |
+| **8. Quét Mã vạch** (`EPIC-BARCODE`) | Custom Barcode Scanner Community | Màn hình OWL hỗ trợ máy quét USB HID & Camera Web cho Nhập, Xuất, Điều chuyển, Kiểm kê; chặn sai SKU hoặc quét vượt `Demand`. | **In Scope (Phase 2)** | High |
+| **9. Tái đặt hàng Thông minh** (`EPIC-REORDER`) | Smart Reordering Rules 2 tầng | Tính theo `Forecasted Qty`; ưu tiên tạo nháp Điều chuyển từ `WH-CENTRAL` (Tầng 1) trước khi tạo nháp `RFQ` mua NCC (Tầng 2). | **In Scope (Phase 2)** | High |
+| **9. Tái đặt hàng Thông minh** (`EPIC-REORDER`) | Gợi ý điều chỉnh Min/Max động | Đề xuất `Min/Max` dựa trên tốc độ bán 7–30 ngày và Lead Time; chỉ áp dụng khi `SCM Manager` duyệt. | **In Scope (Phase 2)** | Medium |
+| **10. Kiểm thử & Bàn giao** (`EPIC-QA`, `EPIC-DELIVERY`) | Bộ test MVP/Phase 2 & Tài liệu bàn giao | Thực thi `TC-SGS-001..012`, test Phase 2, Regression/Security; bàn giao `Test Report`, `User Guide`, `Known Issues`, `Release Notes` & Live Demo. | **In Scope (MVP & Phase 2)** | High |
+| **11. Nâng cao ngoài khóa học** | Dự báo AI ML (`Prophet/XGBoost`), `Vector DB/RAG`, `Isolation Forest` | Các mô hình dự báo chuỗi thời gian, RAG tài liệu và phát hiện bất thường nêu ở PDF tham khảo gốc. | **Out of Scope** | Low |
+| **11. Nâng cao ngoài khóa học** | Tích hợp hệ thống ngoài (`API TMĐT/ERP`, `GPS/3PL`, `MRP/BOM`) | Kết nối API sàn TMĐT/ERP Siêu thị thật, theo dõi vận chuyển GPS/3PL, sản xuất MRP/BOM, `Celery/Redis`, `PostgreSQL Read Replica`. | **Out of Scope** | Low |
+| **11. Nâng cao ngoài khóa học** | AI tự động `Confirm/Validate` chứng từ | Không cho phép AI tự xác nhận hoặc hoàn tất chứng từ kho/mua/bán mà không có thao tác xác nhận của con người. | **Out of Scope** | Low |
 
 ---
 

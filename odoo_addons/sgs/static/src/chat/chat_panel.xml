@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <t t-name="sgs.ChatPanel">
+    <aside class="sgs-chat" aria-label="Trợ lý SGS" t-on-keydown="keydown">
+      <div class="sgs-chat-head">
+        <span class="avatar"><i class="fa fa-comments-o" aria-hidden="true"/></span>
+        <div><h2>Trợ lý SGS</h2>
+          <span t-if="s.live">Chat AI · Trong phiên</span>
+          <span t-else="">Tra cứu trực tiếp · Không gửi tới AI</span>
+        </div>
+        <button class="close-chat" t-on-click="props.onClose" aria-label="Thu gọn trò chuyện" title="Thu gọn">
+          <i class="fa fa-times" aria-hidden="true"/>
+        </button>
+      </div>
+      <div class="sgs-chat-log" t-ref="log" role="log" aria-label="Hội thoại" aria-live="polite" tabindex="0">
+        <div class="welcome" t-if="!s.entries.length">
+          <span class="kicker">TRỢ LÝ KHO</span>
+          <h3>Cần tra cứu gì hôm nay?</h3>
+          <p t-if="s.live">Tin nhắn sẽ được gửi tới AI. Không nhập mật khẩu hoặc thông tin nhạy cảm.</p>
+          <p t-else="">Tra cứu theo mã hoặc tên sản phẩm tại tất cả kho được cấp quyền. Số liệu lấy từ Dashboard.</p>
+          <button t-if="chat.available" class="sgs-mode" t-on-click="() => this.chat.selectMode(!s.live)"
+                  t-att-disabled="s.busy || !!s.draft">
+            <i class="fa fa-exchange" aria-hidden="true"/>
+            <t t-if="s.live">Về tra cứu trực tiếp</t><t t-else="">Chuyển sang Chat AI</t>
+          </button>
+          <button t-if="!s.live" t-on-click="() => this.chat.send(this.summary)" t-att-disabled="s.busy">
+            <i class="fa fa-bar-chart" aria-hidden="true"/> Tổng quan tồn kho <i class="fa fa-arrow-right" aria-hidden="true"/>
+          </button>
+          <button t-on-click="() => this.fill(this.s.live ? 'Kiểm tra tồn kho của ' : 'SKU-')" t-att-disabled="s.busy">
+            <i class="fa fa-search" aria-hidden="true"/> Tìm sản phẩm <i class="fa fa-arrow-right" aria-hidden="true"/>
+          </button>
+        </div>
+        <div t-foreach="s.entries" t-as="entry" t-key="entry.id" class="bubble" t-att-class="entry.role">
+          <strong t-if="entry.role === 'user'">Người dùng</strong>
+          <strong t-else="">Trợ lý SGS</strong>
+          <div t-esc="entry.content"/>
+          <t t-if="entry.choices">
+            <button t-foreach="entry.choices" t-as="choice" t-key="choice.product_id"
+                    t-on-click="() => this.fill(choice.name + (choice.code ? ' ' + choice.code : ''))"
+                    t-att-disabled="s.busy">
+              <t t-esc="choice.name"/> <t t-esc="choice.code"/>
+            </button>
+          </t>
+          <div t-if="entry.proposal" class="proposal-preview">
+            <b>Đề xuất chờ xác nhận</b>
+            <div><t t-esc="entry.proposal.product_name"/> · <t t-esc="entry.proposal.quantity"/> <t t-esc="entry.proposal.product_uom_name"/></div>
+            <div><t t-esc="entry.proposal.source_warehouse_name"/> → <t t-esc="entry.proposal.destination_warehouse_name"/></div>
+            <div>Hạn UTC · <t t-esc="entry.proposal.expires_at"/></div>
+            <small>Bản xem trước. Chưa hỗ trợ xác nhận tại đây.</small>
+          </div>
+        </div>
+        <p t-if="s.busy" role="status">Đang tra cứu…</p>
+        <p t-if="s.error" role="alert" t-esc="s.error"/>
+      </div>
+      <form class="composer" t-on-submit.prevent="submit">
+        <div class="entry-box">
+          <textarea rows="2" t-ref="composer" t-model="s.draft" aria-label="Nội dung trò chuyện"
+                    t-att-placeholder="hint" t-att-readonly="s.busy"/>
+          <button type="submit" class="send" aria-label="Gửi tin nhắn"
+                  t-att-disabled="s.busy || !length || length > 2000">
+            <i class="fa fa-paper-plane" aria-hidden="true"/>
+          </button>
+        </div>
+        <div class="meta">
+          <span t-if="length > 2000" role="alert">Tối đa 2.000 ký tự</span>
+          <span t-elif="s.live">Gửi qua Chat AI</span>
+          <span t-else="">Chỉ lưu trong phiên này</span>
+          <button type="button" t-if="s.entries.length || s.error || s.live" t-att-disabled="s.busy"
+                  t-on-click="() => this.chat.clear()">
+            <t t-if="s.live">Xóa và về tra cứu</t><t t-else="">Xóa hội thoại</t>
+          </button>
+        </div>
+      </form>
+    </aside>
+  </t>
+</templates>

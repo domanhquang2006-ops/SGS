@@ -4,6 +4,7 @@
 > **Owner:** Lê Duy Khánh — Team Leader & Business/Product (Main)  
 > **Chuẩn tham chiếu:** Bộ hướng dẫn D3 (Slide 19 & Slide 20 — 15 buổi Development S5–S19, hoàn thành trước Tết cuối tháng 01/2027) · Truy vết 100% theo [srs.md](./srs.md), [architecture.md](./architecture.md) và [tester.md](./tester.md).  
 > **Jira Board trực tiếp:** https://khanhdevs19.atlassian.net/jira/software/projects/SGS/boards/38/backlog · **File CSV dự phòng:** [jira_backlog_sgs.csv](./jira_backlog_sgs.csv)
+> **Đối chiếu 17/12/2026** — [SGS-13](https://khanhdevs19.atlassian.net/browse/SGS-13) và [SGS-20](https://khanhdevs19.atlassian.net/browse/SGS-20) đang ở To Do, giao Lê Trí Kiệt. Đã có addon và khung Chat trong Dashboard ở bản C.1 cục bộ. Còn xác minh Compose trên 5 máy, thống nhất điểm mở chat và hoàn thiện thẻ xác nhận. [Phân chia điểm tích hợp](sgs-integration.md).
 
 ---
 
@@ -19,12 +20,12 @@
 
 ## 2. Lộ trình 4 Sprint trong 7 Tuần (Milestones)
 
-| Sprint | Thời gian | Buổi học | Mốc (Milestone) | Mục tiêu trọng tâm | Tiêu chí qua mốc (Exit Gate) |
-| :--- | :---: | :---: | :--- | :--- | :--- |
-| **Sprint 1** | Tuần 1–2 | S5–S8 | **M1 — MVP Lõi** (`MVP-01..10`) | Docker Odoo 19, skeleton `sgs`, phân quyền theo kho, 2 kho (`WH-A`, `WH-B`), 3 AI Tools (`find_products`, `get_stock_summary`, `prepare_transfer_draft`), `sgs.transfer.proposal` (TTL 10 phút, chống trùng), Chat UI OWL + Gemini/Grok fallback. | Pass 100% `TC-SGS-001..012`; tạo đúng `stock.picking` trạng thái `draft`. |
-| **Sprint 2** | Tuần 3–4 | S9–S12 | **M2 — Core SCM & Valuation** | Mở rộng 3 kho (`WH-CENTRAL`, `WH-HN`, `WH-HCM` + `Transit`), `Purchase` (RFQ/PO + Backorder), `Sales` đa kho (giữ chỗ `Reserved`, chặn xuất âm), định giá **FIFO/AVCO**, phân quyền 5 vai trò & khóa quyền `Apply` kiểm kê. | Chạy trọn luồng PO→Nhập→FIFO/AVCO và SO→Xuất→COGS; ẩn giá vốn với Kho/Sales. |
-| **Sprint 3** | Tuần 5–6 | S13–S16 | **M3 — Barcode, Smart Reorder & AI Phase 2** | Custom Barcode Scanner (USB HID + Camera Web) cho Nhập/Xuất/Điều chuyển/Kiểm kê, `Smart Reordering Rules` 2 tầng (Điều chuyển trước → RFQ sau), gợi ý Min/Max và mở rộng 3 AI Tools Phase 2. | Quét Barcode chặn sai SKU/vượt Demand; Kho vùng thiếu ưu tiên kéo từ `WH-CENTRAL`; AI Phase 2 giữ chặt phân quyền. |
-| **Sprint 4** | Tuần 7 | S17–S19 | **M4 — Verification & Live Demo** | Fix bug Critical/High, Full Regression & Security Test, đóng gói release `v1.0.0`, hoàn thiện tài liệu bàn giao (`Test Report`, `User Guide`, `Known Issues`, `Release Notes`) & diễn tập Live Demo 5 vai trò. | 0 lỗi Critical/High; bảo vệ & giải thích code thành công trước Mentor. |
+| Sprint | Thời gian | Buổi học | Mốc (Milestone) | Mục tiêu & Phạm vi trọng tâm | Kết quả Báo cáo / Demo cuối Sprint | Tiêu chí qua mốc (Exit Gate) |
+| :--- | :---: | :---: | :--- | :--- | :--- | :--- |
+| **Sprint 1** | Tuần 1–2 | S5–S8 | **M1 — MVP Lõi** (`MVP-01..10`) | Docker Odoo 19, skeleton `sgs`, phân quyền theo kho, 2 kho (`WH-A`, `WH-B`), 3 AI Tools (`find_products`, `get_stock_summary`, `prepare_transfer_draft`), `sgs.transfer.proposal` (TTL 10 phút, chống trùng), Chat UI OWL + Gemini/Grok fallback (`SGS-13`..`SGS-22`). | Demo trực tiếp trên Odoo 19: đăng nhập 2 tài khoản kho, hỏi tồn kho tiếng Việt, hỏi lại khi trùng SKU, tạo đề xuất & bấm Confirm sinh đúng 1 phiếu `draft`, test fallback khi lỗi AI. | Pass 100% `TC-SGS-001..012`; tạo đúng `stock.picking` trạng thái `draft`. |
+| **Sprint 2** | Tuần 3–4 | S9–S12 | **M2 — Core SCM & Valuation** | Mở rộng 3 kho (`WH-CENTRAL`, `WH-HN`, `WH-HCM` + `Transit`), `Purchase` (RFQ/PO + Backorder), `Sales` đa kho (giữ chỗ `Reserved`, chặn xuất âm), định giá **FIFO/AVCO**, phân quyền 5 vai trò & khóa quyền `Apply` kiểm kê (`SGS-23`..`SGS-32`). | Demo trọn luồng PO→Nhập kho→FIFO/AVCO và SO→Giữ chỗ→Xuất kho→COGS; chứng minh tài khoản Kho/Sales bị ẩn giá vốn và không tự `Apply` kiểm kê được. | Chạy trọn luồng PO→Nhập→FIFO/AVCO và SO→Xuất→COGS; ẩn giá vốn với Kho/Sales. |
+| **Sprint 3** | Tuần 5–6 | S13–S16 | **M3 — Barcode, Smart Reorder & AI Phase 2** | Custom Barcode Scanner (USB HID + Camera Web) cho Nhập/Xuất/Điều chuyển/Kiểm kê, `Smart Reordering Rules` 2 tầng (Điều chuyển trước → RFQ sau), gợi ý Min/Max và mở rộng 3 AI Tools Phase 2 (`SGS-33`..`SGS-42`). | Demo quét Barcode (tăng `+1`, chặn sai mã/vượt Demand), chạy Reordering 2 tầng ưu tiên kéo hàng từ `WH-CENTRAL`, và hỏi AI cảnh báo thiếu hàng / tạo nháp RFQ có Confirm. | Quét Barcode chặn sai SKU/vượt Demand; Kho vùng thiếu ưu tiên kéo từ `WH-CENTRAL`; AI Phase 2 giữ chặt phân quyền. |
+| **Sprint 4** | Tuần 7 | S17–S19 | **M4 — Verification & Live Demo** | Fix bug Critical/High, Full Regression & Security Test, đóng gói release `v1.0.0`, hoàn thiện tài liệu bàn giao (`Test Report`, `User Guide`, `Known Issues`, `Release Notes`) & diễn tập Live Demo 5 vai trò (`SGS-43`..`SGS-47`). | Báo cáo tổng kết cuối khóa, trình bày `Test Report` + `Release Notes` và Live Demo end-to-end 5 vai trò + giải thích mã nguồn trước Mentor. | 0 lỗi Critical/High; bảo vệ & giải thích code thành công trước Mentor. |
 
 ---
 
