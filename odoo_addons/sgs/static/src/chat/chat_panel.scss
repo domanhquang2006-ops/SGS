@@ -50,6 +50,12 @@
         border-bottom: 1px solid #e2e7ee; font-size: 13px; color: var(--chat-muted);
         h2 { margin: 0 0 3px; font-size: 18px; font-weight: 650; color: var(--chat-ink); }
     }
+    .sgs-chat-scope {
+        display: flex; align-items: center; gap: 8px; padding: 8px 20px;
+        background: #f3f7fa; border-bottom: 1px solid #e2e7ee;
+        font-size: 13px; font-weight: 550; color: var(--chat-ink);
+        i { color: var(--chat-teal); }
+    }
     .avatar, .send {
         display: grid; place-items: center; color: white; background: var(--chat-teal);
         width: 42px; height: 42px; border-radius: 13px; font-size: 19px; flex-shrink: 0;
@@ -75,7 +81,44 @@
         strong { display: block; color: #07645f; font-size: 13px; margin-bottom: 3px; }
         &.user { margin-left: auto; background: #dff4f0; border-radius: 14px 14px 3px; }
     }
-    .proposal-preview { border-top: 1px solid #ccd5e0; margin-top: 10px; padding-top: 10px; }
+    .sgs-proposal-card {
+        border: 1px solid #cfd9e6; border-radius: 10px; background: white;
+        margin-top: 10px; padding: 12px; white-space: normal;
+        .proposal-head {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 8px; margin-bottom: 6px;
+        }
+        .proposal-badge {
+            font-size: 12px; font-weight: 600; padding: 2px 8px;
+            border-radius: 999px; background: #e8f1f8; color: #24577a;
+        }
+        &.state-succeeded .proposal-badge { background: #e0f5ef; color: #07645f; }
+        &.state-cancelled .proposal-badge,
+        &.state-expired .proposal-badge,
+        &.state-failed .proposal-badge { background: #fbeae8; color: #9e372e; }
+        .proposal-row, .proposal-route, .proposal-stock, .proposal-expiry {
+            font-size: 13px; margin-top: 4px;
+            strong { display: inline; font-size: inherit; color: var(--chat-ink); margin: 0; }
+        }
+        .proposal-stock { color: var(--chat-muted); }
+        .proposal-note { display: block; margin-top: 4px; color: var(--chat-muted); }
+        .proposal-error { margin: 8px 0 0; font-size: 13px; }
+        .proposal-actions {
+            display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;
+            button {
+                width: auto; min-height: 36px; margin-top: 0; padding: 6px 14px;
+                justify-content: center; gap: 6px; font-size: 13px;
+            }
+            .proposal-confirm {
+                background: var(--chat-teal); border-color: var(--chat-teal); color: white;
+                &:enabled:hover { background: #075e59; }
+            }
+            .proposal-open-picking {
+                background: #eef8f6; border-color: var(--chat-teal); color: #07645f;
+                i { color: inherit; }
+            }
+        }
+    }
     [role="alert"] { color: #9e372e; }
     .composer { padding: 14px 18px 10px; border-top: 1px solid #e2e7ee; }
     .entry-box {

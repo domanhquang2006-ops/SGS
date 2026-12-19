@@ -10,6 +10,10 @@ function scope() {
     return JSON.stringify([user.userId, user.context.allowed_company_ids]);
 }
 
+function formatNumber(value) {
+    return new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 }).format(value);
+}
+
 // In C.1 only read the same authorized inventory as the Dashboard.
 function lookup(data, query) {
     if (!data.warehouses.length) return _t("Chưa có kho được cấp quyền.");
@@ -25,7 +29,6 @@ function lookup(data, query) {
             rows.slice(0, 5).map(p => p.sku + " · " + p.name).join("\n");
     }
     const title = all ? _t("Tổng quan tồn kho") : rows[0].sku + " · " + rows[0].name;
-    const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
     const lines = data.warehouses.map(w => {
         let qty = 0, held = 0;
         for (const p of rows) {
@@ -34,25 +37,65 @@ function lookup(data, query) {
             held += reserved;
         }
         return _t("%s · Tồn %s · Đã giữ %s · Chưa giữ %s",
-            w.name, number.format(qty), number.format(held), number.format(qty - held));
+            w.name, formatNumber(qty), formatNumber(held), formatNumber(qty - held));
     });
     return [title, ...lines].join("\n");
 }
 
+function createProposalState(proposal) {
+    return {
+        ...proposal,
+        state: "pending",
+        busy: false,
+        statusRequired: false,
+        error: "",
+        picking_id: null,
+        picking_name: "",
+        picking_state: "",
+        failure_code: "",
+    };
+}
+
+function proposalErrorMessage(code, correlationId) {
+    const suffix = correlationId ? " · " + correlationId : "";
+    const messages = {
+        PROPOSAL_EXPIRED: _t("Đề xuất đã hết hạn."),
+        PROPOSAL_CANCELLED: _t("Đề xuất đã bị hủy."),
+        BUSINESS_CONDITION_CHANGED: _t("Điều kiện tồn kho hoặc quyền đã thay đổi trước khi tạo phiếu."),
+        OPERATION_FAILED: _t("Không thể xử lý đề xuất trên máy chủ."),
+        INVALID_PROPOSAL_STATE: _t("Trạng thái đề xuất đã thay đổi. Vui lòng kiểm tra lại."),
+        NOT_FOUND: _t("Không tìm thấy đề xuất hoặc bạn không có quyền truy cập."),
+    };
+    return (messages[code] || _t("Không thể cập nhật đề xuất. Vui lòng kiểm tra trạng thái.")) + suffix;
+}
+
 export function createChatSession(sgs, live = false, getScope = scope, available = CHAT_API_READY) {
-    const state = reactive({ live, entries: [], draft: "", busy: false, error: "" });
+    const state = reactive({ live, entries: [], warehouses: [], draft: "", busy: false, error: "" });
     let owner = getScope();
     let sequence = 0;
 
-    function clear() {
+    function clear(resetWarehouses = false) {
         sequence++;
         owner = getScope();
-        Object.assign(state, { live: false, entries: [], draft: "", busy: false, error: "" });
+        Object.assign(state, {
+            live: false,
+            entries: [],
+            draft: "",
+            busy: false,
+            error: "",
+            ...(resetWarehouses ? { warehouses: [] } : {}),
+        });
+    }
+
+    function setWarehouses(warehouses) {
+        if (Array.isArray(warehouses)) {
+            state.warehouses = warehouses;
+        }
     }
 
     function checkScope() {
         if (owner !== getScope()) {
-            clear();
+            clear(true);
             return false;
         }
         return true;
@@ -87,13 +130,16 @@ export function createChatSession(sgs, live = false, getScope = scope, available
             }
             const answer = { id: id * 2 + 1, role: "assistant" };
             if (!state.live) {
+                setWarehouses(result.data.warehouses);
                 answer.content = lookup(result.data, message);
             } else if (result.status === "needs_input") {
                 answer.choices = result.data;
                 answer.content = result.data ? _t("Chọn sản phẩm cần tra cứu.") : result.message;
             } else {
                 answer.content = result.data.reply;
-                answer.proposal = result.data.proposal;
+                if (result.data.proposal) {
+                    answer.proposal = createProposalState(result.data.proposal);
+                }
             }
             state.entries.push({ id: id * 2, role: "user", content: message }, answer);
             state.entries = state.entries.slice(-40);
@@ -117,7 +163,119 @@ export function createChatSession(sgs, live = false, getScope = scope, available
             if (id === sequence) state.busy = false;
         }
     }
-    return { state, available, get live() { return state.live; }, selectMode, send, clear, checkScope };
+
+    async function runProposalAction(entryId, featureKey) {
+        if (!checkScope()) return;
+        const entry = state.entries.find(item => item.id === entryId && item.proposal);
+        if (!entry) return;
+        const card = entry.proposal;
+        if (card.busy) return;
+        const isStatus = featureKey === "transfer.status";
+        if (!isStatus && (card.statusRequired || card.state !== "pending")) return;
+
+        const id = sequence;
+        card.busy = true;
+        card.error = "";
+        try {
+            const result = await sgs.call(featureKey, { proposal_id: card.proposal_id });
+            if (!checkScope() || id !== sequence) return;
+            if (result.status === "error") {
+                if (result.error_code === "ACCESS_DENIED") {
+                    clear();
+                    state.error = _t("Không đủ quyền. Kiểm tra lại quyền kho với quản trị viên.");
+                    return;
+                }
+                if (result.error_code === "PROPOSAL_EXPIRED") {
+                    card.state = "expired";
+                    card.statusRequired = false;
+                } else if (result.error_code === "PROPOSAL_CANCELLED") {
+                    card.state = "cancelled";
+                    card.statusRequired = false;
+                } else if (result.error_code === "BUSINESS_CONDITION_CHANGED") {
+                    card.state = "failed";
+                    card.failure_code = "BUSINESS_CONDITION_CHANGED";
+                    card.statusRequired = false;
+                } else {
+                    card.statusRequired = !isStatus;
+                }
+                card.error = proposalErrorMessage(result.error_code, result.correlation_id);
+                return;
+            }
+
+            const data = result.data;
+            card.statusRequired = false;
+            if (data.state === "pending") {
+                Object.assign(card, data, { state: "pending", error: "" });
+            } else if (data.state === "succeeded") {
+                Object.assign(card, {
+                    state: "succeeded",
+                    picking_id: data.picking_id,
+                    picking_name: data.picking_name,
+                    picking_state: data.picking_state,
+                    error: "",
+                });
+            } else if (data.state === "processing") {
+                card.state = "processing";
+                card.statusRequired = true;
+                card.error = _t("Đề xuất đang được xử lý trên máy chủ. Bấm Kiểm tra trạng thái để cập nhật.");
+            } else if (data.state === "failed") {
+                card.state = "failed";
+                card.failure_code = data.failure_code || "OPERATION_FAILED";
+                card.error = proposalErrorMessage(card.failure_code, result.correlation_id);
+            } else {
+                card.state = data.state;
+            }
+        } catch (error) {
+            if (!checkScope() || id !== sequence) return;
+            if (error.code === "ACCESS_DENIED") {
+                clear();
+                state.error = _t("Không đủ quyền. Kiểm tra lại quyền kho với quản trị viên.");
+                return;
+            }
+            if (error.code === "PROPOSAL_BUSY") return;
+            if (error.code === "STATUS_REQUIRED" || error.outcomeUnknown) {
+                card.statusRequired = true;
+                card.error = _t("Chưa rõ kết quả từ máy chủ. Bấm Kiểm tra trạng thái trước khi thao tác tiếp.") +
+                    (error.correlation_id ? " · " + error.correlation_id : "");
+                return;
+            }
+            if (error.code === "PROPOSAL_CLOSED") {
+                card.statusRequired = false;
+                card.error = _t("Đề xuất này đã kết thúc và không thể thao tác thêm.");
+                return;
+            }
+            card.error = _t("Không thể xử lý đề xuất. Kiểm tra kết nối và thử lại.") +
+                (error.correlation_id ? " · " + error.correlation_id : "");
+        } finally {
+            if (id === sequence) card.busy = false;
+        }
+    }
+
+    function confirmProposal(entryId) {
+        return runProposalAction(entryId, "transfer.confirm");
+    }
+
+    function cancelProposal(entryId) {
+        return runProposalAction(entryId, "transfer.cancel");
+    }
+
+    function refreshProposalStatus(entryId) {
+        return runProposalAction(entryId, "transfer.status");
+    }
+
+    return {
+        state,
+        available,
+        get live() { return state.live; },
+        selectMode,
+        setWarehouses,
+        send,
+        confirmProposal,
+        cancelProposal,
+        refreshProposalStatus,
+        clear,
+        checkScope,
+    };
 }
 
 registry.category("services").add("sgs.chat_session", {
