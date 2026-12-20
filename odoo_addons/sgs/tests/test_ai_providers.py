@@ -275,3 +275,36 @@ class TestAIProviders(TransactionCase):
                 self.ask()
         self.assertEqual(exc.exception.error_code, "UNSUPPORTED_SCOPE")
         self.assertNotIn(fake_aq, "\n".join(logs.output))
+
+    def test_prompts_providers_and_section20_contract(self):
+        from ..services.ai.tool_schemas import declarations
+        from ..services.prompts import build_system_prompt
+        from ..services.providers import PROVIDERS, get_provider
+
+        self.assertEqual(set(PROVIDERS), {"gemini", "grok"})
+        for key in ("gemini", "grok"):
+            provider = get_provider(key)
+            self.assertTrue(callable(provider.request))
+            self.assertTrue(callable(provider.decode))
+        with self.assertRaises(KeyError):
+            get_provider("unknown")
+
+        prompt = build_system_prompt({"WHA": 1})
+        self.assertIn("WHA", prompt)
+        self.assertIn("Không xác nhận", prompt)
+
+        tools = declarations([
+            "find_products", "get_stock_summary", "prepare_transfer_draft",
+            "confirm", "execute_sql",
+        ])
+        self.assertEqual(
+            [tool["name"] for tool in tools],
+            ["find_products", "get_stock_summary", "prepare_transfer_draft"],
+        )
+        by_name = {tool["name"]: tool["parameters"]["required"] for tool in tools}
+        self.assertEqual(by_name["find_products"], ["query"])
+        self.assertEqual(by_name["get_stock_summary"], ["product_id", "warehouse_id"])
+        self.assertEqual(
+            by_name["prepare_transfer_draft"],
+            ["product_id", "source_warehouse_id", "destination_warehouse_id", "quantity"],
+        )

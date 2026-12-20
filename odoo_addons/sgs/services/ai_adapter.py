@@ -10,10 +10,11 @@ import requests
 from urllib3.exceptions import ReadTimeoutError
 from urllib3.util import Timeout
 
-from .ai import demo, gemini_provider, grok_provider
-from .ai.system_prompt import instructions
+from .ai import demo
 from .ai.tool_schemas import declarations
 from .chat_orchestrator import SgsContractError, _validate_tool_arguments, redact_secrets
+from .prompts import build_system_prompt
+from .providers import gemini as gemini_provider, grok as grok_provider
 
 _logger = logging.getLogger(__name__)
 _DEFAULT_TIMEOUT = 25
@@ -136,7 +137,7 @@ class AIAdapter:
         if mode != "live":
             raise ValueError("disabled")
         backup = _provider("GROK") if os.getenv("SGS_AI_FALLBACK") == "1" else None
-        prompt = instructions(self.warehouses)
+        prompt = build_system_prompt(self.warehouses)
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise TimeoutError()
