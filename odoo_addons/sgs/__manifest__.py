@@ -1,6 +1,6 @@
 {
     "name": "SGS - Smart SCM & Warehouse",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.0.1",
     "depends": ["base", "web", "stock"],
     "data": [
         "security/sgs_groups.xml",
@@ -9,6 +9,7 @@
         "views/res_users_views.xml",
         "views/dashboard.xml",
     ],
+    "demo": ["demo/warehouse_demo.xml", "demo/product_demo.xml"],
     "assets": {
         "web.assets_backend": [
             "sgs/static/src/core/contracts.js",
