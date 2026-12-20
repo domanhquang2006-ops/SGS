@@ -22,6 +22,12 @@ services:
       - "127.0.0.1:${ODOO_PORT:-8069}:8069"
     environment:
       SGS_CHAT_API_ENABLED: ${SGS_CHAT_API_ENABLED:-0}
+      SGS_AI_MODE: ${SGS_AI_MODE:-off}
+      SGS_AI_FALLBACK: ${SGS_AI_FALLBACK:-0}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROK_MODEL: ${GROK_MODEL:-}
+      GROK_API_KEY: ${GROK_API_KEY:-}
       HOST: ${POSTGRES_HOST:-db}
       PORT: ${POSTGRES_PORT:-5432}
       USER: ${POSTGRES_USER:-odoo}

@@ -16,7 +16,8 @@ def _chat_api_ready(env):
         return False
     try:
         env.user._sgs_check_chat_access()
-        return all(find_spec("odoo.addons.sgs.services." + name) is not None
+        from ..services.ai_adapter import is_configured
+        return is_configured() and all(find_spec("odoo.addons.sgs.services." + name) is not None
                    for name in ("ai_adapter", "tool_registry"))
     except (AccessError, ImportError, ValueError):
         return False

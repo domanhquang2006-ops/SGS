@@ -5,3 +5,5 @@ from . import test_transfer_proposal
 from . import test_chat_controller
 from . import test_mvp_base_data
 from . import test_tool_registry
+from . import test_ai_adapter
+from . import test_ai_providers

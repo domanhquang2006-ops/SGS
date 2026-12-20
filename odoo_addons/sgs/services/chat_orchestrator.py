@@ -204,7 +204,7 @@ def _sanitize_history(history: Any) -> list[dict[str, str]]:
     return safe_turns[-MAX_HISTORY_TURNS:]
 
 
-def _resolve_default_ai_adapter():
+def _resolve_default_ai_adapter(env):
     """Discover SGS-16 AIAdapter when merged into odoo_addons/sgs/services/ai_adapter.py."""
     try:
         mod = importlib.import_module("odoo.addons.sgs.services.ai_adapter")
@@ -213,7 +213,7 @@ def _resolve_default_ai_adapter():
     for attr in ("get_ai_adapter", "AIAdapter"):
         obj = getattr(mod, attr, None)
         if callable(obj):
-            return obj()
+            return obj(env) if attr == "get_ai_adapter" else obj()
     return None
 
 
@@ -264,7 +264,7 @@ class ChatOrchestrator:
     def _get_adapter(self):
         if self.ai_adapter is not None:
             return self.ai_adapter
-        adapter = _resolve_default_ai_adapter()
+        adapter = _resolve_default_ai_adapter(self.env)
         if adapter is None:
             raise SgsContractError(
                 "AI_UNAVAILABLE",
