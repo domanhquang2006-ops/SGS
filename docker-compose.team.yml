@@ -1,0 +1,10 @@
+services:
+  web:
+    environment:
+      SGS_CHAT_API_ENABLED: "1"
+      SGS_AI_MODE: demo
+      SGS_AI_FALLBACK: "0"
+      GEMINI_API_KEY: ""
+      GROK_API_KEY: ""
+      GEMINI_MODEL: ""
+      GROK_MODEL: ""
