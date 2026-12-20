@@ -31,6 +31,9 @@ def decode(payload):
     calls = [part["functionCall"] for part in parts if "functionCall" in part]
     if calls:
         call, = calls
-        return {"name": call["name"], "arguments": call["args"], "id": call.get("id"),
+        args = call.get("args", {})
+        if not isinstance(args, dict):
+            raise ValueError("Invalid functionCall args")
+        return {"name": call["name"], "arguments": args, "id": call.get("id"),
                 "native": content}
     return {"reply": "".join(p.get("text", "") for p in parts if not p.get("thought"))}

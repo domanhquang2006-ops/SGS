@@ -28,8 +28,16 @@
 * **01 · Question:** Google Gemini (`gemini-2.5-flash` Free Tier) và xAI Grok có nhận diện đúng ý định tiếng Việt để gọi `find_products`, `get_stock_summary`, `prepare_transfer_draft`, hỏi lại khi trùng SKU và giữ nguyên cơ chế fallback khi timeout/lỗi cấu trúc JSON không?
 * **02 · Hypothesis:** Gemini trả đúng `function_call` với Tool Schema mô tả rõ ràng; Grok tương thích khi chuyển qua AI Adapter.
 * **03 · Experiment:** Chạy bộ test 5 câu hỏi mẫu (1 sản phẩm rõ, 1 từ khóa trùng `SKU-DUP`, 1 yêu cầu chuyển kho, 1 câu thiếu quyền, 1 ca ngắt mạng/key sai) đo latency và kiểm tra fallback.
-* **04 · Evidence:** *Chưa thực thi — Chạy bằng API Key cá nhân qua `.env` (không commit key) trước Session 6.*
-* **05 · Decision:** *Đang chờ bằng chứng thực tế.*
+* **04 · Evidence:**
+  * *Kiểm thử tự động trên Docker Odoo 19.0 Community (`19.0-20261215`) + PostgreSQL 16 (nhánh `feature/sgs-16-provider-tests`, DB `sgs_test_sgs16`, ngày `2026-12-20`):*
+    * Cài mới `-i sgs --test-tags /sgs`: **0 failed, 0 error(s) / 76 tests** (`sgs: 94 tests, 8.74s, 8787 queries`).
+    * Nâng cấp `-u sgs` sau khi bổ sung fallback `HTTP 402` và che khóa Google `AQ.`: **0 failed, 0 error(s) / 34 tests** (`TestAIProviders`: **20/20**, `TestAIAdapter`: **6/6**, `TestSgsTools`: **8/8**, `sgs: 40 tests, 3.89s, 2312 queries`).
+    * Đã xác minh: timeout cứng `25s`, tự động fallback Gemini → Grok khi `402` / `429` / timeout / socket `ReadTimeoutError` / HTTP `5xx` / JSON hỏng / payload lệch schema / reply rỗng, fail-closed với `302`/`403`, cả 2 provider lỗi trả `AI_UNAVAILABLE` an toàn, whitelist server-side chỉ 3 tool (`find_products`, `get_stock_summary`, `prepare_transfer_draft`), và log kèm `correlation_id` đã che cả `AIza...`, `AQ...`, `xai-...` (`TC-SGS-009`, `TC-SGS-012`).
+  * *Thực nghiệm HTTPS thật qua `scripts/poc03_ai_tool_calling.py --mode live` (ngày `2026-12-20`, `--mode mock` đạt **10/10**):*
+    * **Gemini (`generativelanguage.googleapis.com`, `gemini-2.5-flash`):** kết nối HTTPS và xác thực khóa thành công (`202–272 ms`), trả **HTTP `402`** (*prepayment credits depleted*); `AIAdapter` xử lý fail-closed `AI_UNAVAILABLE`, ghi log `reason=payment_required_402`, không rò rỉ khóa. (Endpoint Vertex Express trả `HTTP 403` do `aiplatform.googleapis.com` chưa bật.)
+    * **Grok (`https://api.x.ai/v1/responses`, `grok-3-mini`):** kết nối HTTPS và xác thực khóa thành công (`367–426 ms`), trả **HTTP `403 permission-denied`** (*team chưa có credit/license*); `AIAdapter` fail-closed `AI_UNAVAILABLE`, không rò rỉ khóa.
+    * **Fallback (`POC-03-C5a`, `C5b`):** giả lập Gemini `429` tự chuyển gọi thật sang Grok (`378 ms`, fail-closed khi Grok trả `403`); cả hai timeout trả `AI_UNAVAILABLE` (`4 ms`, **PASS**). Tổng hợp lượt live khi tài khoản hết credit: `1/10 PASS`, `p50 = 319 ms`, `max = 426 ms` (chưa đo được tỉ lệ gọi đúng tool `200 OK`).
+* **05 · Decision:** Đạt 100% kiểm thử tự động trên Odoo 19 và xác minh kết nối/xác thực/fail-closed HTTPS thật với cả hai provider. **Còn bị chặn đo độ chính xác & latency Tool Calling `200 OK`** do tài khoản Gemini hết credit (`HTTP 402`) và team Grok chưa có credit (`HTTP 403`); cần dùng key AI Studio Free Tier / tài khoản còn hạn mức và chạy lại `py scripts/poc03_ai_tool_calling.py --mode live` để chốt chỉ số cuối cùng.
 
 ---
 
