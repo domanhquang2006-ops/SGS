@@ -3,7 +3,7 @@
 // SGS v1. Pure parsers, no RPC, registry writes or permission decisions.
 // Only the signed-in UI can request proposal actions. These are never AI tools.
 const ERROR_CODES = new Set([
-    "INVALID_INPUT", "NOT_FOUND", "ACCESS_DENIED", "UNSUPPORTED_SCOPE",
+    "CHAT_MODE_CHANGED", "INVALID_INPUT", "NOT_FOUND", "ACCESS_DENIED", "UNSUPPORTED_SCOPE",
     "PROPOSAL_EXPIRED", "PROPOSAL_CANCELLED", "INVALID_PROPOSAL_STATE",
     "BUSINESS_CONDITION_CHANGED", "AI_UNAVAILABLE", "OPERATION_FAILED",
 ]);
@@ -49,7 +49,8 @@ function message(value) {
 }
 
 function chatInput(params) {
-    input(params, ["message"], ["history"]);
+    input(params, ["message", "expected_mode"], ["history"]);
+    check(["demo", "live"].includes(params.expected_mode), "INVALID_INPUT");
     const history = Object.hasOwn(params, "history") ? params.history : [];
     check(Array.isArray(history) && history.length <= 10, "INVALID_INPUT");
     const turns = Array.from(history, (turn) => {
@@ -57,7 +58,7 @@ function chatInput(params) {
         check(["user", "assistant"].includes(turn.role), "INVALID_INPUT");
         return { role: turn.role, content: message(turn.content) };
     });
-    return { message: message(params.message), history: turns };
+    return { message: message(params.message), history: turns, expected_mode: params.expected_mode };
 }
 
 function proposalInput(params) {
@@ -209,8 +210,10 @@ export function defineContract(validateInput, parseOk, parseNeedsInput = null) {
 // {"status":"error","data":null,"error_code":"ACCESS_DENIED","message":"","correlation_id":"demo-1"}
 // Definitions only. Feature adapters register the routes when ready.
 export const dashboardSummary = defineContract((params) => {
-    input(params, []);
-    return {};
+    input(params, [], ["include_identifiers"]);
+    if (!Object.hasOwn(params, "include_identifiers")) return {};
+    check(typeof params.include_identifiers === "boolean", "INVALID_INPUT");
+    return { include_identifiers: params.include_identifiers };
 }, dashboardData);
 
 export const chatSend = defineContract(chatInput, chatData, (data) => {

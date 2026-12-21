@@ -1,6 +1,8 @@
 """Odoo 19 JSON-RPC Controller for SGS AI Chat & Proposal Confirmation (SGS-21)."""
 from __future__ import annotations
 
+import os
+
 from odoo import http
 from odoo.http import request
 
@@ -9,12 +11,18 @@ from ..services.chat_orchestrator import ChatOrchestrator, make_envelope
 
 class SgsChatController(http.Controller):
     @http.route("/sgs/chat/send", type="jsonrpc", auth="user", methods=["POST"])
-    def chat_send(self, message=None, history=None, **extra):
+    def chat_send(self, message=None, history=None, expected_mode=None, **extra):
         if extra:
             return make_envelope(
                 "error",
                 error_code="INVALID_INPUT",
                 message="Yêu cầu chứa tham số không được phép.",
+            )
+        # Never forward an old tab's history after a change of provider mode.
+        if expected_mode not in ("demo", "live") or expected_mode != os.getenv("SGS_AI_MODE"):
+            return make_envelope(
+                "error", error_code="CHAT_MODE_CHANGED",
+                message="Chế độ Chat đã thay đổi. Hãy tải lại trang.",
             )
         orchestrator = ChatOrchestrator(request.env)
         return orchestrator.handle_chat_message(message=message, history=history)

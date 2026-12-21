@@ -4,7 +4,7 @@ import { reactive } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { user } from "@web/core/user";
-import { CHAT_API_READY } from "./chat_features";
+import { CHAT_API_READY, CHAT_MODE } from "./chat_features";
 
 function scope() {
     return JSON.stringify([user.userId, user.context.allowed_company_ids]);
@@ -120,7 +120,7 @@ export function createChatSession(sgs, live = false, getScope = scope, available
         state.draft = "";
         try {
             const result = state.live
-                ? await sgs.call("chat.send", { message, history })
+                ? await sgs.call("chat.send", { message, history, expected_mode: CHAT_MODE })
                 : await sgs.call("dashboard.summary", {});
             if (!checkScope() || id !== sequence) return;
             if (result.status === "error") {
@@ -151,6 +151,10 @@ export function createChatSession(sgs, live = false, getScope = scope, available
                 return;
             }
             state.draft = message;
+            if (error.code === "CHAT_MODE_CHANGED") {
+                state.error = _t("Chế độ Chat đã thay đổi. Hãy tải lại trang và chọn lại chế độ trước khi gửi.");
+                return;
+            }
             if (error.code === "AI_UNAVAILABLE" && !error.outcomeUnknown) {
                 state.error = _t("AI chưa sẵn sàng. Nội dung được giữ lại và chưa gửi lại.");
                 return;

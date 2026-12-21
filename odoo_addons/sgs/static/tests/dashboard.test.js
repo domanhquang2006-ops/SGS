@@ -18,7 +18,7 @@ async function mountDashboard(...responses) {
     patchWithCleanup(rpc, {
         async _rpc(route, params, settings) {
             if (route !== "/sgs/home/summary") return super._rpc(route, params, settings);
-            expect(params).toEqual({});
+            expect(params).toEqual({ include_identifiers: true });
             const next = responses.shift();
             return {
                 status: next ? "ok" : "error", data: next,

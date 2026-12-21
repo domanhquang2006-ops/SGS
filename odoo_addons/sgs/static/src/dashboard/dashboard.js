@@ -134,7 +134,7 @@ export class Dashboard extends Component {
             busy: true, error: "", time: "", detail: null, transfer: null, warehouses: [], products: [],
         });
         try {
-            const result = await this.sgs.call("dashboard.summary", {});
+            const result = await this.sgs.call("dashboard.summary", { include_identifiers: true });
             if (id !== this.requestId) return;
             if (result.status !== "ok") {
                 this.s.error = this.failure(result.error_code, result.correlation_id);
