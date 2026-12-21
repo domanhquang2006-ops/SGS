@@ -1,5 +1,6 @@
 /** @odoo-module **/
 
+import { session } from "@web/session";
 import { Component, useEffect, useRef, useState } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { useService } from "@web/core/utils/hooks";
@@ -13,6 +14,7 @@ export class ChatPanel extends Component {
     };
 
     setup() {
+        this.demo = session.sgs_chat_demo === true;
         this.chat = useService("sgs.chat_session");
         this.action = useService("action");
         this.chat.checkScope();
@@ -41,6 +43,7 @@ export class ChatPanel extends Component {
     }
 
     get hint() {
+        if (this.s.live && this.demo) return _t("Tồn SKU-STD-01 WHA");
         return this.s.live ? _t("Nhập câu hỏi…") : _t("Nhập mã SKU hoặc tên sản phẩm…");
     }
 
@@ -120,6 +123,7 @@ export class ChatPanel extends Component {
         if (proposal.state === "succeeded") {
             return _t("Đã tạo phiếu (%s)", proposal.picking_state || "draft");
         }
+        if (proposal.state === "superseded") return _t("Đã thay thế");
         if (proposal.state === "cancelled") return _t("Đã hủy");
         if (proposal.state === "processing") return _t("Đang xử lý");
         if (proposal.state === "failed") return _t("Thất bại");

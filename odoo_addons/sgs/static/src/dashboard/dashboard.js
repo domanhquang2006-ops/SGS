@@ -1,6 +1,7 @@
 /** @odoo-module **/
 
 import { Component, onMounted, onPatched, useRef, useState } from "@odoo/owl";
+import { session } from "@web/session";
 import { registry } from "@web/core/registry";
 import { _t } from "@web/core/l10n/translation";
 import { useService } from "@web/core/utils/hooks";
@@ -15,27 +16,97 @@ registerFeature({
 });
 
 export class Dashboard extends Component {
+    static target = "fullscreen";
     static template = "sgs.Dashboard";
     static components = { ChatPanel, ProductSearch, ViewState, WarehousePicker };
     static props = ["*"];
 
     setup() {
+        this.chat = useService("sgs.chat_session");
+        this.chat.checkScope();
+        this.conversation = useState(this.chat.state);
+        this.menu = this.env.services.menu;
+        this.canTransfer = session.sgs_can_transfer === true;
+        this.demo = session.sgs_chat_demo === true;
+        this.pages = [
+            [_t("Tổng quan"), "th-large"], [_t("Tồn kho"), "archive"],
+            [_t("Sản phẩm"), "cube"], [_t("Điều chuyển"), "exchange"],
+            [_t("Cảnh báo"), "bell-o"], [_t("Báo cáo"), "bar-chart"],
+            [_t("Quyền truy cập"), "lock"], [_t("Giai đoạn 2"), "clone"],
+        ];
+        this.workspace = useRef("workspace");
         this.chatButton = useRef("chatButton");
         this.sgs = useService("sgs");
         this.labels = { positive: _t("Còn hàng"), zero: _t("Hết hàng"), negative: _t("Tồn âm") };
         this.format = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
         this.s = useState({
-            chatOpen: false, warehouses: [], products: [], warehouse: "", search: "", filter: "",
+            page: 0, menuOpen: false, transfer: null,
+            chatOpen: Boolean(this.props.action && window.matchMedia("(min-width: 1191px)").matches), warehouses: [], products: [], warehouse: "", search: "", filter: "",
             busy: true, error: "", time: "", detail: null,
         });
         this.requestId = 0;
         onPatched(() => {
+            if (this.focusEntry) {
+                const entry = this.workspace.el.querySelector('[data-entry="' + this.focusEntry + '"]');
+                entry?.scrollIntoView({ block: "nearest" });
+                this.focusEntry = null;
+            }
             if (this.restoreChatFocus && !this.s.chatOpen) {
                 this.restoreChatFocus = false;
                 this.chatButton.el?.focus();
             }
         });
         onMounted(() => { this.load(); });
+    }
+
+    navigate(page, filter = "") {
+        Object.assign(this.s, {
+            page, filter, search: "", detail: null, transfer: null, menuOpen: false,
+        });
+    }
+
+    get proposals() {
+        return this.conversation.entries.filter(entry => entry.proposal).reverse();
+    }
+
+    get otherApps() {
+        return (this.menu?.getApps() || []).filter(app =>
+            app.actionID && app.xmlid !== "sgs.menu_sgs_root" && app.name !== "SGS");
+    }
+
+    openTransfer() {
+        const { warehouses, products, warehouse } = this.s;
+        if (!this.canTransfer || warehouses.length < 2 || !products.length) return;
+        const source = warehouses.find(w => String(w.id) === warehouse) || warehouses[0];
+        this.navigate(3);
+        this.s.transfer = {
+            product: products[0].sku, quantity: "1", source: source.code,
+            destination: warehouses.find(w => w.id !== source.id).code,
+        };
+    }
+
+    prepare() {
+        const form = this.s.transfer;
+        const state = this.conversation;
+        if (!form || !this.canTransfer || state.busy || state.draft ||
+            form.source === form.destination || !form.source || !form.destination ||
+            !this.s.products.some(p => p.sku === form.product) ||
+            !/^\d+([.,]\d{1,3})?$/.test(form.quantity) ||
+            !(Number(String(form.quantity).replace(",", ".")) > 0)) return;
+        this.s.chatOpen = true;
+        if (!state.live) this.chat.selectMode(true);
+        if (!state.live) return;
+        state.draft = ["Chuyển", form.product, form.quantity, form.source, form.destination].join(" ");
+        this.s.transfer = null;
+    }
+
+    showProposal(id) {
+        if (this.s.chatOpen) {
+            this.workspace.el.querySelector('[data-entry="' + id + '"]')?.scrollIntoView({ block: "nearest" });
+        } else {
+            this.focusEntry = id;
+            this.s.chatOpen = true;
+        }
     }
 
     closeChat() {
@@ -47,7 +118,7 @@ export class Dashboard extends Component {
         const id = ++this.requestId;
         const selected = this.s.warehouse;
         Object.assign(this.s, {
-            busy: true, error: "", time: "", detail: null, warehouses: [], products: [],
+            busy: true, error: "", time: "", detail: null, transfer: null, warehouses: [], products: [],
         });
         try {
             const result = await this.sgs.call("dashboard.summary", {});
@@ -80,6 +151,7 @@ export class Dashboard extends Component {
     }
 
     selectWarehouse(value) {
+        this.s.transfer = null;
         this.s.warehouse = value;
         this.s.detail = null;
     }
@@ -105,23 +177,34 @@ export class Dashboard extends Component {
             totals[2] += available;
             return { ...p, parts, qty, held, available, key };
         }).sort((a, b) => b.qty - a.qty || a.sku.localeCompare(b.sku));
-        const query = this.s.search.toLocaleLowerCase().trim();
+        const normalize = str => str.toLocaleLowerCase().normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "").replaceAll("đ", "d");
+        const query = normalize(this.s.search.trim());
         const list = rows.filter(r => (!this.s.filter || this.s.filter === r.key)
-            && (r.sku + " " + r.name).toLocaleLowerCase().includes(query));
-        const top = rows.filter(r => r.qty > 0).slice(0, 5);
+            && (this.s.page !== 4 || r.key !== "positive")
+            && normalize([r.sku, r.name, r.barcode].join(" ")).includes(query));
+        const allocation = this.s.warehouses
+            .filter(w => !this.s.warehouse || String(w.id) === this.s.warehouse)
+            .map((w, i) => {
+                const qty = rows.reduce((n, p) => n + p.parts[i].qty, 0);
+                const available = rows.reduce((n, p) => n + p.parts[i].available, 0);
+                const share = qty > 0 ? Math.min(100, Math.max(0, 100 * available / qty)) : 0;
+                return { ...w, qty, available, share };
+            });
         const total = rows.length || 1;
         const end = 100 * counts.positive / total;
         const mid = 100 * (counts.positive + counts.zero) / total;
         return {
-            list, top, size: rows.length,
-            ring: "background:conic-gradient(#097d76 0 " + end + "%,#d6deea " + end + "% "
+            list, allocation, alerts: counts.zero + counts.negative, size: rows.length,
+            ring: "background:conic-gradient(#097d76 0 " + end + "%,#ebb053 " + end + "% "
                 + mid + "%,#da604d " + mid + "% 100%)",
             categories: Object.keys(this.labels).map(k => ({ key: k, name: this.labels[k], n: counts[k] })),
             cards: [
-                [_t("Mã sản phẩm"), rows.length, "cubes", "purple"],
-                [_t("Tồn thực tế"), totals[0], "archive", "blue"],
-                [_t("Đã giữ chỗ"), totals[1], "lock", "gold"],
-                [_t("Chưa giữ chỗ"), totals[2], "check-circle-o", "teal"],
+                [_t("Tồn thực tế"), totals[0], "cube", "blue", _t("%s mã hàng", rows.length)],
+                [_t("Đã giữ"), totals[1], "lock", "gold", _t("Cho đơn đang chờ")],
+                [_t("Chưa giữ"), totals[2], "check", "teal", _t("Tồn trừ đã giữ")],
+                [_t("Cần kiểm tra"), counts.zero + counts.negative, "bell-o", "rose",
+                    _t("%s tồn âm · %s hết hàng", counts.negative, counts.zero)],
             ],
         };
     }
