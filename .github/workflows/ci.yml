@@ -1,0 +1,41 @@
+name: SGS CI
+run-name: SGS CI ${{ github.sha }}
+
+on:
+  pull_request:
+    branches: [staging, main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  push:
+    branches: [staging]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sgs-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sgs-ci:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      # https://docs.github.com/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          path: baseline
+          ref: ${{ github.event.pull_request.base.sha || (github.event.created && github.sha) || github.event.before }}
+          persist-credentials: false
+      - name: Validate addon and run Odoo and HOOT
+        working-directory: candidate
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          git -C ../baseline rev-parse HEAD
+          node --version
+          python3 scripts/ci/validate.py
+          bash scripts/ci/test_odoo.sh ../baseline
