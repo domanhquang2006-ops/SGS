@@ -436,3 +436,55 @@ test("SGS43 - a stale tab cannot silently retry a changed chat mode", async () =
     expect(chat.state.entries.length).toBe(0);
     expect(chat.state.error.includes("tải lại")).toBe(true);
 });
+
+test("SGS43 - mismatched choice blocks confirmation but leaves cancellation available", async () => {
+    await makeMockEnv();
+    for (const field of ["product_id", "source_warehouse_id", "destination_warehouse_id", "quantity"]) {
+        const calls = [];
+        const chat = createChatSession({ call(key) {
+            calls.push(key);
+            return key === "chat.send" ? proposalReply : { status: "ok", data: { state: "cancelled" } };
+        } }, true);
+        chat.state.selection = { [field]: 99 };
+        await chat.send("Chuyển SKU-9 4 WHA WHB");
+        const entry = chat.state.entries[1];
+        expect(entry.proposal.mismatch).toBe(true);
+        await chat.confirmProposal(entry.id);
+        await chat.cancelProposal(entry.id);
+        expect(calls).toEqual(["chat.send", "transfer.cancel"]);
+    }
+});
+
+test("SGS43 - a reload recovers a draft by ID without replaying a write", async () => {
+    await makeMockEnv();
+    const calls = [];
+    const chat = createChatSession({ call(key, params) {
+        calls.push([key, params]);
+        return { status: "ok", data: { proposal_id: 15, state: "succeeded", picking_id: 17 } };
+    } });
+    chat.state.lookupId = "15";
+    await chat.lookupStatus();
+    expect(chat.state.found.picking_id).toBe(17);
+    expect(calls).toEqual([["transfer.status", { proposal_id: 15 }]]);
+    chat.clear();
+    expect(chat.state.found).toBe(null);
+});
+
+test("SGS43 - denied lookups remove previous results", async () => {
+    await makeMockEnv();
+    const chat = createChatSession({ call() { return { status: "error", error_code: "ACCESS_DENIED" }; } });
+    chat.state.found = { picking_id: 17 };
+    chat.state.lookupId = "15";
+    await chat.lookupStatus();
+    expect(chat.state.found).toBe(null);
+    expect(Boolean(chat.state.lookupError)).toBe(true);
+});
+
+test("SGS43 - server mode changes keep unresolved cards accessible", async () => {
+    await makeMockEnv();
+    const chat = createChatSession({ call() { return { status: "error", error_code: "CHAT_MODE_CHANGED" }; } }, true);
+    chat.state.entries = [{ id: 1, proposal: { ...sampleProposal, state: "pending", statusRequired: true } }];
+    await chat.send("Tea");
+    expect(chat.state.entries[0].proposal.proposal_id).toBe(15);
+    expect(chat.state.error.includes("ghi số đề xuất")).toBe(true);
+});

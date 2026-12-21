@@ -124,3 +124,44 @@ test("SGS43 - proposal list computes expiry without changing server state", asyn
     expect(".sgs-line button").toHaveText(/Đã hết hạn/);
     expect(proposal.state).toBe("pending");
 });
+
+test("SGS43 - a legacy summary retries only the read and disables routes without codes", async () => {
+    const calls = [];
+    patchWithCleanup(rpc, {
+        async _rpc(route, params, settings) {
+            if (route !== "/sgs/home/summary") return super._rpc(route, params, settings);
+            calls.push(params);
+            const legacy = { ...data, warehouses: data.warehouses.map(({ id, name }) => ({ id, name })) };
+            return {
+                status: calls.length === 1 ? "error" : "ok", data: calls.length === 1 ? null : legacy,
+                error_code: calls.length === 1 ? "INVALID_INPUT" : null, message: "", correlation_id: "legacy",
+            };
+        },
+    });
+    const app = await mountWithCleanup(Dashboard);
+    await animationFrame();
+    expect(calls).toEqual([{ include_identifiers: true }, {}]);
+    expect(app.report.size).toBe(1);
+    app.canTransfer = true;
+    app.openTransfer();
+    expect(app.s.transfer).toBe(null);
+});
+
+test("SGS43 - selection keeps exact IDs and quantity outside the text", async () => {
+    const app = await mountDashboard(data);
+    app.canTransfer = app.conversation.live = true;
+    app.openTransfer();
+    app.prepare();
+    expect(app.conversation.selection).toEqual({
+        product_id: 9, source_warehouse_id: 1, destination_warehouse_id: 2, quantity: 1,
+    });
+});
+
+test("SGS43 - ambiguous SKU cannot enter the composer", async () => {
+    const app = await mountDashboard({ ...data, products: [...data.products, { ...data.products[0], id: 11 }] });
+    app.canTransfer = app.conversation.live = true;
+    app.openTransfer();
+    app.prepare();
+    expect(app.conversation.draft).toBe("");
+    expect(app.selection).toBe(null);
+});
