@@ -5,6 +5,7 @@ import { chatSend, transferCancel, transferConfirm, transferStatus } from "../co
 import { registerFeature } from "../core/feature_registry";
 
 // Server capability, never a permission grant or an automatic opt-in.
+export const CHAT_MODE = session.sgs_chat_demo === true ? "demo" : "live";
 export const CHAT_API_READY = session.sgs_chat_api_ready === true;
 
 for (const [key, route, operation, contract] of [

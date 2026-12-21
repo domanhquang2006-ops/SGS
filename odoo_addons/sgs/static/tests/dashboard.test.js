@@ -96,3 +96,31 @@ test("SGS workspace - transfer form never sends automatically", async () => {
     expect(app.conversation.draft).toBe("Chuyển SKU-9 1 WHA WHB");
     expect(app.conversation.entries.length).toBe(0);
 });
+
+test("SGS43 - unsupported demo identifiers leave the form open", async () => {
+    const app = await mountDashboard(data);
+    app.canTransfer = app.demo = true;
+    app.openTransfer();
+    app.s.transfer.source = "WH A";
+    app.prepare();
+    await animationFrame();
+    expect(".sgs-order [role=alert]").toHaveCount(1);
+    expect(app.s.transfer.source).toBe("WH A");
+    expect(app.conversation.draft).toBe("");
+    app.s.transfer.source = "WHA";
+    app.s.transfer.destination = "WH B";
+    expect(app.invalidDemoCode).toBe(true);
+    app.s.transfer.destination = "WHB";
+    app.s.transfer.product = "SKU A";
+    expect(app.invalidDemoCode).toBe(true);
+});
+
+test("SGS43 - proposal list computes expiry without changing server state", async () => {
+    const app = await mountDashboard(data);
+    app.navigate(3);
+    const proposal = { quantity: 1, product_name: "Tea", state: "pending", expires_at: new Date(Date.now() - 1000).toISOString() };
+    app.conversation.entries.push({ id: 1, proposal });
+    await animationFrame();
+    expect(".sgs-line button").toHaveText(/Đã hết hạn/);
+    expect(proposal.state).toBe("pending");
+});

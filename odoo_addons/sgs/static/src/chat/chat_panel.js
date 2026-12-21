@@ -1,9 +1,38 @@
 /** @odoo-module **/
 
-import { session } from "@web/session";
+import { CHAT_MODE } from "./chat_features";
 import { Component, useEffect, useRef, useState } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { useService } from "@web/core/utils/hooks";
+
+export function useProposalClock(enabled) {
+    const clock = useState({ now: Date.now() });
+    useEffect(() => {
+        if (!enabled()) return;
+        clock.now = Date.now();
+        const timer = setInterval(() => { clock.now = Date.now(); }, 1000);
+        return () => clearInterval(timer);
+    }, () => [enabled()]);
+    return clock;
+}
+
+function proposalExpired(proposal, now) {
+    return proposal.state === "expired" ||
+        (proposal.state === "pending" && !(Date.parse(proposal.expires_at) > now));
+}
+
+export function proposalLabel(proposal, now) {
+    if (!proposal) return "";
+    if (proposal.state === "succeeded") {
+        return _t("Đã tạo phiếu (%s)", proposal.picking_state || "draft");
+    }
+    if (proposal.state === "superseded") return _t("Đã thay thế");
+    if (proposal.state === "cancelled") return _t("Đã hủy");
+    if (proposal.state === "processing") return _t("Đang xử lý");
+    if (proposal.state === "failed") return _t("Thất bại");
+    if (proposalExpired(proposal, now)) return _t("Đã hết hạn");
+    return _t("Chờ xác nhận");
+}
 
 export class ChatPanel extends Component {
     static template = "sgs.ChatPanel";
@@ -14,12 +43,12 @@ export class ChatPanel extends Component {
     };
 
     setup() {
-        this.demo = session.sgs_chat_demo === true;
+        this.demo = CHAT_MODE === "demo";
         this.chat = useService("sgs.chat_session");
         this.action = useService("action");
         this.chat.checkScope();
         this.s = useState(this.chat.state);
-        this.clock = useState({ now: Date.now() });
+        this.clock = useProposalClock(() => true);
         this.numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
         this.input = useRef("composer");
         this.log = useRef("log");
@@ -29,12 +58,6 @@ export class ChatPanel extends Component {
                 this.chat.setWarehouses(this.props.warehouses);
             }
         }, () => [this.props.warehouses]);
-        useEffect(() => {
-            const timer = setInterval(() => {
-                this.clock.now = Date.now();
-            }, 1000);
-            return () => clearInterval(timer);
-        }, () => []);
         useEffect(() => {
             const log = this.log.el;
             log.scrollTop = log.scrollHeight;
@@ -97,8 +120,7 @@ export class ChatPanel extends Component {
 
     isProposalExpired(proposal) {
         if (!proposal) return false;
-        if (proposal.state === "expired") return true;
-        return proposal.state === "pending" && this.remainingMs(proposal) <= 0;
+        return proposalExpired(proposal, this.clock.now);
     }
 
     isActionDisabled(proposal) {
@@ -119,16 +141,7 @@ export class ChatPanel extends Component {
     }
 
     statusLabel(proposal) {
-        if (!proposal) return "";
-        if (proposal.state === "succeeded") {
-            return _t("Đã tạo phiếu (%s)", proposal.picking_state || "draft");
-        }
-        if (proposal.state === "superseded") return _t("Đã thay thế");
-        if (proposal.state === "cancelled") return _t("Đã hủy");
-        if (proposal.state === "processing") return _t("Đang xử lý");
-        if (proposal.state === "failed") return _t("Thất bại");
-        if (this.isProposalExpired(proposal)) return _t("Đã hết hạn");
-        return _t("Chờ xác nhận");
+        return proposalLabel(proposal, this.clock.now);
     }
 
     openPicking(proposal) {

@@ -7,7 +7,8 @@ import { _t } from "@web/core/l10n/translation";
 import { useService } from "@web/core/utils/hooks";
 import { dashboardSummary } from "../core/contracts";
 import { registerFeature } from "../core/feature_registry";
-import { ChatPanel } from "../chat/chat_panel";
+import { CHAT_MODE } from "../chat/chat_features";
+import { ChatPanel, proposalLabel, useProposalClock } from "../chat/chat_panel";
 import { ProductSearch, ViewState, WarehousePicker } from "../components/controls";
 
 registerFeature({
@@ -27,7 +28,7 @@ export class Dashboard extends Component {
         this.conversation = useState(this.chat.state);
         this.menu = this.env.services.menu;
         this.canTransfer = session.sgs_can_transfer === true;
-        this.demo = session.sgs_chat_demo === true;
+        this.demo = CHAT_MODE === "demo";
         this.pages = [
             [_t("Tổng quan"), "th-large"], [_t("Tồn kho"), "archive"],
             [_t("Sản phẩm"), "cube"], [_t("Điều chuyển"), "exchange"],
@@ -44,6 +45,8 @@ export class Dashboard extends Component {
             chatOpen: Boolean(this.props.action && window.matchMedia("(min-width: 1191px)").matches), warehouses: [], products: [], warehouse: "", search: "", filter: "",
             busy: true, error: "", time: "", detail: null,
         });
+        this.clock = useProposalClock(() => this.s.page === 3 &&
+            this.proposals.some(entry => entry.proposal.state === "pending"));
         this.requestId = 0;
         onPatched(() => {
             if (this.focusEntry) {
@@ -85,10 +88,20 @@ export class Dashboard extends Component {
         };
     }
 
+    proposalText(proposal) {
+        return proposal.picking_name || proposalLabel(proposal, this.clock.now);
+    }
+
+    get invalidDemoCode() {
+        const form = this.s.transfer;
+        return this.demo && !!form && [form.product, form.source, form.destination]
+            .some(code => !code || /\s/.test(code));
+    }
+
     prepare() {
         const form = this.s.transfer;
         const state = this.conversation;
-        if (!form || !this.canTransfer || state.busy || state.draft ||
+        if (!form || !this.canTransfer || this.invalidDemoCode || state.busy || state.draft ||
             form.source === form.destination || !form.source || !form.destination ||
             !this.s.products.some(p => p.sku === form.product) ||
             !/^\d+([.,]\d{1,3})?$/.test(form.quantity) ||

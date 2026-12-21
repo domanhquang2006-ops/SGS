@@ -191,8 +191,8 @@
             .inventory .sub { padding: 12px; }
             .inventory nav select, .inventory .query { flex: 1 1 100%; }
             .inventory td, .inventory th { font-size: 12px; padding: 8px 5px; }
-            .inventory tr:not(.detail) > :nth-last-child(3),
-            .inventory tr:not(.detail) > :nth-last-child(4) { display: none; }
+            .inventory tr > :nth-last-child(3),
+            .inventory tr > :nth-last-child(4) { display: none; }
             .inventory .detail td { padding: 5px; }
             .inventory .product { overflow-wrap: anywhere; max-width: 38vw; }
             .inventory .product span { margin: 0; }

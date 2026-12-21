@@ -108,12 +108,13 @@
             <option t-foreach="s.warehouses" t-as="w" t-key="w.id" t-att-value="w.code" t-esc="w.name"/>
           </select></label>
           <label>Số lượng<input type="number" min="0.001" step="0.001" required="required" t-model="s.transfer.quantity"/></label>
-          <small t-if="s.transfer.source === s.transfer.destination">Chọn hai kho khác nhau.</small>
+          <small t-if="invalidDemoCode" role="alert">Mô phỏng cần mã sản phẩm và mã kho không có khoảng trắng. Hãy chọn mã khác.</small>
+          <small t-elif="s.transfer.source === s.transfer.destination">Chọn hai kho khác nhau.</small>
           <small t-if="conversation.draft or (!conversation.live and conversation.entries.length)">Hãy xử lý tin đang soạn hoặc xóa hội thoại tra cứu trước khi chuyển chế độ.</small>
           <small t-else="">Kiểm tra rồi bấm Gửi trong trợ lý. Chỉ tạo phiếu nháp sau khi xác nhận.</small>
           <div class="sub">
             <button type="button" t-on-click="() => this.s.transfer = null">Đóng</button>
-            <button type="submit" class="sgs-transfer" t-att-disabled="conversation.busy or !!conversation.draft or s.transfer.source === s.transfer.destination or (!conversation.live and conversation.entries.length > 0)">
+            <button type="submit" class="sgs-transfer" t-att-disabled="invalidDemoCode or conversation.busy or !!conversation.draft or s.transfer.source === s.transfer.destination or (!conversation.live and conversation.entries.length > 0)">
               <t t-if="demo">Soạn lệnh mô phỏng</t><t t-else="">Soạn lệnh Chat AI</t>
             </button>
           </div>
@@ -124,7 +125,7 @@
           <div><b t-esc="e.proposal.product_name"/> · <t t-esc="fmt(e.proposal.quantity)"/>
             <br/><small><t t-esc="e.proposal.source_warehouse_name"/> → <t t-esc="e.proposal.destination_warehouse_name"/></small>
           </div>
-          <button t-on-click="() => this.showProposal(e.id)"><t t-esc="e.proposal.picking_name || e.proposal.state"/> ›</button>
+          <button t-on-click="() => this.showProposal(e.id)"><t t-esc="proposalText(e.proposal)"/> ›</button>
         </div>
       </article>
       <article t-elif="s.page === 6">

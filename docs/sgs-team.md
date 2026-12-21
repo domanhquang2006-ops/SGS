@@ -63,8 +63,8 @@ docker compose @team ps
 4. Trong Cài đặt → Người dùng, đặt mật khẩu riêng cho tài khoản demo khi cần. Kiểm tra
    `sgs_demo_staff_a` chỉ có WH-A, `sgs_demo_staff_b` chỉ có WH-B và `sgs_demo_manager_a`
    có quyền duyệt cùng hai kho. Không cấp quyền quản trị cho tài khoản kho.
-5. Mở SGS → Tổng quan. Chọn “Chuyển sang Chat AI” trước tin nhắn đầu tiên.
-   Lệnh mô phỏng dùng mã kho WHA và WHB. Ở chế độ này, giao diện vẫn ghi Chat AI nhưng bộ mô phỏng không gửi tin ra ngoài. Kết quả tra cứu có nhãn [Demo].
+5. Mở SGS → Tổng quan. Mở Trợ lý SGS và chọn “Chuyển sang mô phỏng” trước tin nhắn đầu tiên.
+   Lệnh mô phỏng dùng mã kho WHA và WHB. Tiêu đề “Mô phỏng · Dữ liệu Odoo” cho biết lệnh chạy trong Odoo, không gửi tới nhà cung cấp AI. Kết quả tra cứu có nhãn [Demo].
 
 | Người thử | Thao tác | Kết quả mong đợi trên dữ liệu mới |
 |---|---|---|
