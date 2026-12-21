@@ -1,7 +1,8 @@
 /** @odoo-module **/
 
 import { CHAT_MODE } from "./chat_features";
-import { Component, useEffect, useRef, useState } from "@odoo/owl";
+import { user } from "@web/core/user";
+import { Component, onWillStart, useEffect, useRef, useState } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { useService } from "@web/core/utils/hooks";
 
@@ -44,6 +45,13 @@ export class ChatPanel extends Component {
 
     setup() {
         this.demo = CHAT_MODE === "demo";
+        onWillStart(async () => {
+            try {
+                this.canRecover = await user.hasGroup("sgs.group_sgs_transfer_approver");
+            } catch {
+                this.canRecover = false;
+            }
+        });
         this.chat = useService("sgs.chat_session");
         this.action = useService("action");
         this.chat.checkScope();

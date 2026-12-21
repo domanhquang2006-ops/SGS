@@ -46,7 +46,7 @@
         <div><h1><t t-if="!s.page">Tổng quan kho</t><t t-else="" t-esc="pages[s.page][0]"/></h1>
           <small><t t-if="s.time">Cập nhật lúc <t t-esc="s.time"/> · </t>Đơn vị tính theo cái</small>
         </div>
-        <button class="sgs-transfer" t-if="canTransfer and s.warehouses.length > 1 and r.size and s.page &lt; 4"
+        <button class="sgs-transfer" t-if="canTransfer and hasRoutes and r.size and s.page &lt; 4"
                 t-on-click="openTransfer"><i class="fa fa-plus"/> Điều chuyển</button>
       </header>
     <ViewState t-if="s.busy" kind="'loading'" message.translate="Đang tải tồn kho…"/>
@@ -109,12 +109,13 @@
           </select></label>
           <label>Số lượng<input type="number" min="0.001" step="0.001" required="required" t-model="s.transfer.quantity"/></label>
           <small t-if="invalidDemoCode" role="alert">Mô phỏng cần mã sản phẩm và mã kho không có khoảng trắng. Hãy chọn mã khác.</small>
+          <small t-elif="!selection" role="alert">Mã hàng hoặc kho không xác định duy nhất. Hãy kiểm tra danh mục.</small>
           <small t-elif="s.transfer.source === s.transfer.destination">Chọn hai kho khác nhau.</small>
           <small t-if="conversation.draft or (!conversation.live and conversation.entries.length)">Hãy xử lý tin đang soạn hoặc xóa hội thoại tra cứu trước khi chuyển chế độ.</small>
           <small t-else="">Kiểm tra rồi bấm Gửi trong trợ lý. Chỉ tạo phiếu nháp sau khi xác nhận.</small>
           <div class="sub">
             <button type="button" t-on-click="() => this.s.transfer = null">Đóng</button>
-            <button type="submit" class="sgs-transfer" t-att-disabled="invalidDemoCode or conversation.busy or !!conversation.draft or s.transfer.source === s.transfer.destination or (!conversation.live and conversation.entries.length > 0)">
+            <button type="submit" class="sgs-transfer" t-att-disabled="invalidDemoCode or !selection or conversation.busy or !!conversation.draft or s.transfer.source === s.transfer.destination or (!conversation.live and conversation.entries.length > 0)">
               <t t-if="demo">Soạn lệnh mô phỏng</t><t t-else="">Soạn lệnh Chat AI</t>
             </button>
           </div>

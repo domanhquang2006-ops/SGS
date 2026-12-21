@@ -49,7 +49,7 @@
           </t>
           <div t-if="entry.proposal" class="sgs-proposal-card" t-att-class="'state-' + entry.proposal.state">
             <div class="proposal-head">
-              <b>Đề xuất điều chuyển</b>
+              <b>Đề xuất điều chuyển #<t t-esc="entry.proposal.proposal_id"/></b>
               <span class="proposal-badge" t-esc="statusLabel(entry.proposal)"/>
             </div>
             <div class="proposal-row">
@@ -78,7 +78,8 @@
             <p t-if="entry.proposal.error" class="proposal-error" role="alert" t-esc="entry.proposal.error"/>
             <div class="proposal-actions">
               <t t-if="entry.proposal.state === 'pending' &amp;&amp; !entry.proposal.statusRequired &amp;&amp; !isProposalExpired(entry.proposal)">
-                <button type="button" class="proposal-confirm"
+                <p t-if="entry.proposal.mismatch" role="alert">Sản phẩm, kho hoặc số lượng khác lựa chọn ban đầu. Hãy hủy và soạn lại.</p>
+                <button t-else="" type="button" class="proposal-confirm"
                         t-att-disabled="isActionDisabled(entry.proposal)"
                         t-on-click="() => this.chat.confirmProposal(entry.id)">
                   <t t-if="entry.proposal.busy">Đang xử lý…</t>
@@ -109,6 +110,21 @@
         <p t-if="s.busy" role="status">Đang tra cứu…</p>
         <p t-if="s.error" role="alert" t-esc="s.error"/>
       </div>
+      <details t-if="canRecover" class="sgs-recovery">
+        <summary>Tra cứu đề xuất</summary>
+        <form t-on-submit.prevent="() => this.chat.lookupStatus()">
+          <input type="number" min="1" max="2147483647" required="required" aria-label="Số đề xuất"
+                 t-model="s.lookupId" t-att-disabled="s.looking"/>
+          <button type="submit" t-att-disabled="s.looking">Xem trạng thái</button>
+        </form>
+        <p role="status" t-if="s.lookupError" t-esc="s.lookupError"/>
+        <p role="status" t-if="s.found">
+          #<t t-esc="s.found.proposal_id"/> · <t t-esc="statusLabel(s.found)"/>
+          <button t-if="s.found.picking_id" type="button" t-on-click="() => this.openPicking(this.s.found)">
+            Mở phiếu <t t-esc="s.found.picking_name"/>
+          </button>
+        </p>
+      </details>
       <form class="composer" t-on-submit.prevent="submit">
         <div class="entry-box">
           <textarea rows="2" t-ref="composer" t-model="s.draft" aria-label="Nội dung trò chuyện"

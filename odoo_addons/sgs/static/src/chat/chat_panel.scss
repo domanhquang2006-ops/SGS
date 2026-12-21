@@ -120,6 +120,14 @@
         }
     }
     [role="alert"] { color: #9e372e; }
+    .sgs-recovery {
+        padding: 8px 18px; border-top: 1px solid #e2e7ee;
+        summary { color: var(--chat-teal); font-weight: 600; cursor: pointer; }
+        form { display: flex; gap: 8px; margin-top: 8px; }
+        input { flex: 1; min-width: 0; border: 1px solid #ccd6e1; border-radius: 8px; padding: 6px; }
+        button { color: var(--chat-teal); font-weight: 600; padding: 4px 8px; }
+        p { margin: 6px 0 0; overflow-wrap: anywhere; }
+    }
     .composer { padding: 14px 18px 10px; border-top: 1px solid #e2e7ee; }
     .entry-box {
         display: flex; gap: 8px; align-items: flex-end;

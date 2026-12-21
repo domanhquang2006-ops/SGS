@@ -77,9 +77,13 @@ export class Dashboard extends Component {
             app.actionID && app.xmlid !== "sgs.menu_sgs_root" && app.name !== "SGS");
     }
 
+    get hasRoutes() {
+        return this.s.warehouses.length > 1 && this.s.warehouses.every(w => w.code);
+    }
+
     openTransfer() {
         const { warehouses, products, warehouse } = this.s;
-        if (!this.canTransfer || warehouses.length < 2 || !products.length) return;
+        if (!this.canTransfer || !this.hasRoutes || !products.length) return;
         const source = warehouses.find(w => String(w.id) === warehouse) || warehouses[0];
         this.navigate(3);
         this.s.transfer = {
@@ -98,17 +102,33 @@ export class Dashboard extends Component {
             .some(code => !code || /\s/.test(code));
     }
 
+    get selection() {
+        const form = this.s.transfer;
+        if (!form) return null;
+        const products = this.s.products.filter(p => p.sku === form.product);
+        const sources = this.s.warehouses.filter(w => w.code === form.source);
+        const destinations = this.s.warehouses.filter(w => w.code === form.destination);
+        if (products.length !== 1 || sources.length !== 1 || destinations.length !== 1) return null;
+        return {
+            product_id: products[0].id,
+            source_warehouse_id: sources[0].id,
+            destination_warehouse_id: destinations[0].id,
+            quantity: Number(String(form.quantity).replace(",", ".")),
+        };
+    }
+
     prepare() {
         const form = this.s.transfer;
         const state = this.conversation;
         if (!form || !this.canTransfer || this.invalidDemoCode || state.busy || state.draft ||
             form.source === form.destination || !form.source || !form.destination ||
-            !this.s.products.some(p => p.sku === form.product) ||
+            !this.selection ||
             !/^\d+([.,]\d{1,3})?$/.test(form.quantity) ||
             !(Number(String(form.quantity).replace(",", ".")) > 0)) return;
         this.s.chatOpen = true;
         if (!state.live) this.chat.selectMode(true);
         if (!state.live) return;
+        state.selection = this.selection;
         state.draft = ["Chuyển", form.product, form.quantity, form.source, form.destination].join(" ");
         this.s.transfer = null;
     }
@@ -134,7 +154,12 @@ export class Dashboard extends Component {
             busy: true, error: "", time: "", detail: null, transfer: null, warehouses: [], products: [],
         });
         try {
-            const result = await this.sgs.call("dashboard.summary", { include_identifiers: true });
+            let result = await this.sgs.call("dashboard.summary", { include_identifiers: true });
+            if (id !== this.requestId) return;
+            // Older controllers reject optional fields. Only replay this read.
+            if (result.status === "error" && result.error_code === "INVALID_INPUT") {
+                result = await this.sgs.call("dashboard.summary", {});
+            }
             if (id !== this.requestId) return;
             if (result.status !== "ok") {
                 this.s.error = this.failure(result.error_code, result.correlation_id);
