@@ -10,8 +10,8 @@ import { Dashboard } from "@sgs/dashboard/dashboard";
 defineMailModels();
 
 const data = {
-    warehouses: [{ id: 1, name: "A" }, { id: 2, name: "B" }],
-    products: [{ id: 9, sku: "SKU-9", name: "Tea", stock: { 1: [7, 2], 2: [1, 3] } }],
+    warehouses: [{ id: 1, name: "A", code: "WHA" }, { id: 2, name: "B", code: "WHB" }],
+    products: [{ id: 9, sku: "SKU-9", name: "Tea", barcode: "8931", stock: { 1: [7, 2], 2: [1, 3] } }],
 };
 
 async function mountDashboard(...responses) {
@@ -70,4 +70,29 @@ test("SGS28 - search filters rows without changing stock totals", async () => {
     app.search(" tea ");
     await animationFrame();
     expect(".inventory tbody tr").toHaveCount(1);
+});
+
+test("SGS workspace - alerts follow warehouse and barcode filters", async () => {
+    const app = await mountDashboard(data);
+    app.navigate(4);
+    expect(app.report.list.length).toBe(0);
+    app.selectWarehouse("2");
+    app.search("8931");
+    expect(app.report.list.length).toBe(1);
+    expect(app.report.allocation[0].available).toBe(-2);
+    app.navigate(2);
+    expect(app.s.search).toBe("");
+});
+
+test("SGS workspace - transfer form never sends automatically", async () => {
+    const app = await mountDashboard(data);
+    app.canTransfer = false;
+    app.openTransfer();
+    expect(app.s.transfer).toBe(null);
+    app.canTransfer = true;
+    app.openTransfer();
+    app.conversation.live = true;
+    app.prepare();
+    expect(app.conversation.draft).toBe("Chuyển SKU-9 1 WHA WHB");
+    expect(app.conversation.entries.length).toBe(0);
 });
