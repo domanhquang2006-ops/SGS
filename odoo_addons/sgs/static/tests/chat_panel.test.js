@@ -488,3 +488,90 @@ test("SGS43 - server mode changes keep unresolved cards accessible", async () =>
     expect(chat.state.entries[0].proposal.proposal_id).toBe(15);
     expect(chat.state.error.includes("ghi số đề xuất")).toBe(true);
 });
+
+const transferSelection = {
+    product_id: 3, source_warehouse_id: 2, destination_warehouse_id: 5, quantity: 4,
+};
+const clarification = {
+    status: "needs_input",
+    data: [{ product_id: 3, code: "A", name: "Tea" }, { product_id: 8, code: "AA", name: "Tea A" }],
+};
+
+test("SGS43 - repeated clarifications cannot bypass transfer selection checks", async () => {
+    await makeMockEnv();
+    for (const field of Object.keys(transferSelection)) {
+        const calls = [];
+        const replies = [
+            clarification,
+            { status: "needs_input", data: null, message: "Which warehouse?" },
+            { ...proposalReply, data: { ...proposalReply.data, proposal: { ...sampleProposal, [field]: 8 } } },
+            { status: "ok", data: { state: "cancelled" } },
+        ];
+        const chat = createChatSession({ call(key) {
+            calls.push(key);
+            return replies.shift();
+        } }, true);
+        chat.state.selection = { ...transferSelection };
+        await chat.send("Chuyển A 4 WHA WHB");
+        await chat.send("Tea A AA");
+        expect(chat.state.selection).toEqual(transferSelection);
+        await chat.send("WHA");
+        const entry = chat.state.entries.at(-1);
+        expect(entry.proposal.mismatch).toBe(true);
+        expect(chat.state.selection).toBe(null);
+        await chat.confirmProposal(entry.id);
+        await chat.cancelProposal(entry.id);
+        expect(calls).toEqual(["chat.send", "chat.send", "chat.send", "transfer.cancel"]);
+    }
+});
+
+test("SGS43 - matching clarification allows explicit confirmation once", async () => {
+    await makeMockEnv();
+    const calls = [];
+    const replies = [clarification, proposalReply, {
+        status: "ok",
+        data: { proposal_id: 15, state: "succeeded", picking_id: 7, picking_name: "WH/7", picking_state: "draft" },
+    }];
+    const chat = createChatSession({ call(key) {
+        calls.push(key);
+        return replies.shift();
+    } }, true);
+    chat.state.selection = { ...transferSelection };
+    await chat.send("Chuyển A 4 WHA WHB");
+    await chat.send("Tea A");
+    const entry = chat.state.entries.at(-1);
+    expect(chat.state.selection).toBe(null);
+    expect(calls).toEqual(["chat.send", "chat.send"]);
+    await chat.confirmProposal(entry.id);
+    await chat.confirmProposal(entry.id);
+    expect(calls).toEqual(["chat.send", "chat.send", "transfer.confirm"]);
+    expect(entry.proposal.picking_id).toBe(7);
+});
+
+test("SGS43 - ending a clarification without a proposal releases the selection", async () => {
+    await makeMockEnv();
+    const replies = [clarification, { status: "ok", data: { reply: "Tea", tools_used: [] } }];
+    const chat = createChatSession({ call: () => replies.shift() }, true);
+    chat.state.selection = { ...transferSelection };
+    await chat.send("Chuyển A 4 WHA WHB");
+    expect(chat.state.selection).toEqual(transferSelection);
+    await chat.send("Tea A");
+    expect(chat.state.selection).toBe(null);
+});
+
+test("SGS43 - clear and company changes discard unfinished selections", async () => {
+    await makeMockEnv();
+    let scope = "A";
+    const chat = createChatSession({ call: () => clarification }, true, () => scope, true);
+    chat.state.selection = { ...transferSelection };
+    await chat.send("Chuyển A 4 WHA WHB");
+    chat.clear();
+    expect(chat.state.selection).toBe(null);
+    chat.selectMode(true);
+    chat.state.selection = { ...transferSelection };
+    await chat.send("Chuyển A 4 WHA WHB");
+    scope = "B";
+    expect(chat.checkScope()).toBe(false);
+    expect(chat.state.selection).toBe(null);
+    expect(chat.state.entries.length).toBe(0);
+});

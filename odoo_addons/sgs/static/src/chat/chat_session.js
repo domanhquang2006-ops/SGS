@@ -152,7 +152,8 @@ export function createChatSession(sgs, live = false, getScope = scope, available
                     }
                 }
             }
-            state.selection = null;
+            // Clarification is part of the same transfer, even across multiple turns.
+            if (result.status !== "needs_input") state.selection = null;
             state.entries.push({ id: id * 2, role: "user", content: message }, answer);
             state.entries = state.entries.slice(-40);
         } catch (error) {
