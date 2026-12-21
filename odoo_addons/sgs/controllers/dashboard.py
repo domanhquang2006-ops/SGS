@@ -52,10 +52,10 @@ class SgsDashboard(http.Controller):
             for pid, amounts in warehouse_totals(env, warehouse.id, products).items():
                 stocks[pid][str(warehouse.id)] = amounts
         return {
-            "warehouses": [{"id": w.id, "name": w.name} for w in warehouses],
+            "warehouses": [{"id": w.id, "name": w.name, "code": w.code} for w in warehouses],
             "products": [{
                 "id": p.id, "sku": p.default_code,
                 "name": p.with_context(display_default_code=False).display_name,
-                "stock": stocks[p.id],
+                "stock": stocks[p.id], "barcode": p.barcode or "",
             } for p in products],
         }

@@ -71,14 +71,16 @@ function dashboardData(data) {
     check(Array.isArray(data.warehouses) && Array.isArray(data.products));
     const ids = new Set();
     for (const wh of data.warehouses) {
-        fields(wh, ["id", "name"]);
+        fields(wh, ["id", "name"], ["code"]);
+        check(wh.code === undefined || text(wh.code));
         check(isId(wh.id) && text(wh.name) && !ids.has(String(wh.id)));
         ids.add(String(wh.id));
     }
     check(ids.size > 0 || data.products.length === 0);
     const products = new Set();
     for (const p of data.products) {
-        fields(p, ["id", "sku", "name", "stock"]);
+        fields(p, ["id", "sku", "name", "stock"], ["barcode"]);
+        check(p.barcode === undefined || typeof p.barcode === "string");
         check(isId(p.id) && !products.has(p.id) && text(p.sku) && text(p.name));
         products.add(p.id);
         check(record(p.stock));

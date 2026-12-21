@@ -29,4 +29,8 @@ class IrHttp(models.AbstractModel):
     def session_info(self):
         info = super().session_info()
         info["sgs_chat_api_ready"] = _chat_api_ready(self.env)
+        info["sgs_chat_demo"] = info["sgs_chat_api_ready"] and os.getenv("SGS_AI_MODE") == "demo"
+        info["sgs_can_transfer"] = info["sgs_chat_api_ready"] and self.env.user.has_group(
+            "sgs.group_sgs_transfer_approver"
+        )
         return info
