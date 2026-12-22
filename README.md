@@ -40,7 +40,7 @@ Nhóm **SGSiverTeam** phân công 5 mảng sở hữu chính theo hướng dẫn
 | 4 | **Quỳnh Vương Thanh Nhã** | `tnha4209@gmail.com` | `tnha4209-cmyk` | **Quality & Verification (Main)** | Business & Product, Test Automation | [tester.md](docs/tester.md) |
 | 5 | **Trần Vũ Giang Anh** | `teiusoa@gmail.com` |`teiusoa-web` | **Technical Research & AI/Odoo Co-Dev (Main)** | Business & Product, Quality & Verification | [odoo_research.md](docs/odoo_research.md), [ai_research.md](docs/ai_research.md), [feasibility_poc.md](docs/feasibility_poc.md) |
 
-> **Quy trình Git của nhóm** — Mỗi thành viên tạo nhánh riêng từ `origin/staging`, ghi lịch sử commit rõ ràng rồi mở PR vào `staging`. Kiểm tra `sgs-ci` trên đúng bản ghép. Khi nghiệm thu xong mới mở PR `staging → main` để thành viên khác duyệt. Xem [các bước gửi mã](docs/sgs-team.md).
+> **Quy trình Git của nhóm** — Nhận task Jira, tạo issue, tách nhánh `issue-<số>-<tên-ngắn>` từ `origin/staging` rồi mở PR vào `staging` có `Closes #<số>`. Khi `sgs-ci` đạt và đã merge, dev tạo issue `[QA Test]` cho tester. Không tự mở PR vào `main`: phải báo nhóm và để người phụ trách thực hiện. Xem [quy trình đầy đủ](AGENTS.md) ở mục 5 và [các bước gửi mã](docs/sgs-team.md).
 
 ---
 
