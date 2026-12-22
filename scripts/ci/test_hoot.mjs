@@ -29,12 +29,28 @@ const auth = await fetch(origin + "/web/session/authenticate", {
 const sid = auth.headers.getSetCookie().find(s => s.startsWith("session_id="))?.split(";")[0].slice(11);
 if (!sid || !(await auth.json()).result?.uid) throw Error("Odoo login failed");
 
-const profile = mkdtempSync(join(tmpdir(), "sgs-hoot-"));
+const profile = mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), "sgs-hoot-"));
 const chrome = spawn(process.env.CHROME_BIN || "google-chrome", [
     "--headless", "--no-first-run", "--disable-background-networking", "--window-size=1480,950",
     "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
     "--user-data-dir=" + profile, "--remote-debugging-port=0", "about:blank",
-], { stdio: "ignore", windowsHide: true });
+], { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+
+// https://developer.chrome.com/docs/automation-and-testing/debug-headless
+// The endpoint can be announced before the port file. Never print browser output.
+let announcedPort;
+let diagnostic = "no startup diagnostic";
+for (const stream of [chrome.stdout, chrome.stderr]) {
+    let tail = "";
+    stream.setEncoding("utf8").on("data", chunk => {
+        if (announcedPort) return;
+        tail = (tail + chunk).slice(-4096);
+        announcedPort = Number(tail.match(/DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//)?.[1]);
+        if (/No usable sandbox|Failed to move to new namespace/i.test(tail)) diagnostic = "sandbox unavailable";
+        if (/error while loading shared libraries/i.test(tail)) diagnostic = "missing shared library";
+        if (/Permission denied/i.test(tail)) diagnostic = "permission denied";
+    });
+}
 let socket;
 let id = 0;
 async function call(method, params = {}) {
@@ -52,10 +68,20 @@ async function call(method, params = {}) {
 try {
     await once(chrome, "spawn");
     const portFile = join(profile, "DevToolsActivePort");
-    for (let i = 0; i < 100 && !existsSync(portFile); i++) await sleep(100);
-    const port = Number(readFileSync(portFile, "utf8").split("\n")[0]);
-    const pages = await fetch("http://127.0.0.1:" + port + "/json/list").then(r => r.json());
-    socket = new WebSocket(pages.find(p => p.type === "page").webSocketDebuggerUrl);
+    const startupDeadline = Date.now() + 45000;
+    let page;
+    while (!page) {
+        const status = chrome.exitCode ?? chrome.signalCode;
+        if (status !== null) throw Error("Chrome exited " + status + ": " + diagnostic);
+        if (Date.now() >= startupDeadline) throw Error("Chrome startup timed out: " + diagnostic);
+        await sleep(100);
+        const port = announcedPort || (existsSync(portFile) && Number(readFileSync(portFile, "utf8").split("\n")[0]));
+        if (!port) continue;
+        const url = "http://127.0.0.1:" + port + "/json/list";
+        const pages = await fetch(url, { signal: AbortSignal.timeout(2000) }).then(r => r.json()).catch(() => []);
+        page = pages.find(p => p.type === "page" && p.webSocketDebuggerUrl);
+    }
+    socket = new WebSocket(page.webSocketDebuggerUrl);
     await once(socket, "open", { signal: AbortSignal.timeout(10000) });
     const cookie = await call("Network.setCookie", {
         url: origin, name: "session_id", value: sid, httpOnly: true,
@@ -85,7 +111,7 @@ try {
     }
 } finally {
     socket?.close();
-    if (chrome.pid && chrome.exitCode === null) {
+    if (chrome.pid && chrome.exitCode === null && chrome.signalCode === null) {
         const exit = once(chrome, "exit");
         chrome.kill();
         await exit;
