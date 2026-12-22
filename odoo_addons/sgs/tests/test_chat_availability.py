@@ -6,6 +6,7 @@ from odoo.tests.common import TransactionCase
 from ..models import ir_http
 
 
+@patch.dict("os.environ", SGS_CHAT_API_ENABLED="1", SGS_AI_MODE="demo")
 class TestChatAvailability(TransactionCase):
     def test_off_by_default(self):
         with patch.object(ir_http, "os", getenv=Mock(return_value=None)):
