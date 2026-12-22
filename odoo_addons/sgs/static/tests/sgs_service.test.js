@@ -96,13 +96,13 @@ test("SGS31 - chat needs_input is distinct from a successful reply", async () =>
     const ask = { ...envelope(null, "needs_input", "INVALID_INPUT"), message: "Which warehouse?" };
     const { sgs, calls } = await setup(ask, { ...ask, message: "<script>secret</script>" });
     registerFeature({ key: "chat.send", route: "/sgs/chat/send", operation: "write", contract: chatSend });
-    const result = await sgs.call("chat.send", { message: "  SKU  " });
+    const result = await sgs.call("chat.send", { message: "  SKU  ", expected_mode: "demo" });
     expect(result.status).toBe("needs_input");
     expect(result.data).toBe(null);
     expect(result.error_code).toBe("INVALID_INPUT");
     expect(result.message).toBe("Which warehouse?");
-    expect(calls).toEqual([{ route: "/sgs/chat/send", params: { message: "SKU", history: [] } }]);
-    const fallback = await sgs.call("chat.send", { message: "SKU" });
+    expect(calls).toEqual([{ route: "/sgs/chat/send", params: { message: "SKU", history: [], expected_mode: "demo" } }]);
+    const fallback = await sgs.call("chat.send", { message: "SKU", expected_mode: "live" });
     expect(fallback.message.includes("secret")).toBe(false);
 });
 
@@ -197,4 +197,11 @@ test("SGS31 - the proposal lock and RPC share a single normalization", async () 
     expect(passes).toBe(1);
     expect(calls[0].params).toEqual(proposal);
     expect(result.message).toBe("");
+});
+
+test("SGS43 - reject missing or unsupported chat modes before sending", () => {
+    for (const expected_mode of [undefined, "other", true]) {
+        expect(() => chatSend.validateInput({ message: "test", expected_mode })).toThrow(/INVALID_INPUT/);
+    }
+    expect(() => dashboardSummary.validateInput({ include_identifiers: "true" })).toThrow(/INVALID_INPUT/);
 });

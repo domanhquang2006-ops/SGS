@@ -1,22 +1,54 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
 <t t-name="sgs.Dashboard">
-  <div class="sgs-workspace" t-att-class="{'has-chat': s.chatOpen}">
-  <div class="sgs-dashboard"><main>
-    <header>
-      <div><h1>Tổng quan kho</h1>
-        <small><t t-if="s.time">Cập nhật lúc</t> <t t-esc="s.time"/></small>
-      </div>
+  <div class="sgs-workspace" t-ref="workspace" t-att-class="{'has-chat': s.chatOpen}">
+  <t t-set="r" t-value="report"/>
+  <button t-if="s.menuOpen" class="sgs-shade" aria-label="Đóng danh mục" t-on-click="() => this.s.menuOpen = false"/>
+  <nav class="sgs-rail" aria-label="Điều hướng SGS" t-att-class="{'is-open': s.menuOpen}">
+    <div class="sgs-brand"><i class="fa fa-cube"/><div>SGS<small>ĐIỀU HÀNH KHO</small></div></div>
+    <t t-foreach="pages" t-as="page" t-key="page_index">
+      <small t-if="page_index === 0">VẬN HÀNH</small>
+      <small t-if="page_index === 5">QUẢN TRỊ</small>
+      <button t-att-aria-current="s.page === page_index ? 'page' : false"
+              t-on-click="() => this.navigate(page_index)">
+        <i t-att-class="'fa fa-fw fa-' + page[1]"/><t t-esc="page[0]"/>
+        <b t-if="page_index === 4 and r.alerts" t-esc="r.alerts"/>
+      </button>
+    </t>
+    <div class="sgs-account">
+      <button t-on-click="() => this.navigate(6)"><i class="fa fa-user-circle"/>
+        <t t-if="canTransfer">Quản lý kho</t><t t-else="">Tra cứu kho</t>
+      </button>
+      <select t-if="otherApps.length" aria-label="Mở ứng dụng Odoo"
+              t-on-change="ev => this.menu.selectMenu(+ev.target.value)">
+        <option value="" disabled="disabled" selected="selected">Ứng dụng Odoo ↗</option>
+        <option t-foreach="otherApps" t-as="app" t-key="app.id" t-att-value="app.id" t-esc="app.name"/>
+      </select>
+      <a href="/web/session/logout?redirect=/web/login">Đăng xuất</a>
+    </div>
+  </nav>
+  <div class="sgs-dashboard">
+    <header class="sgs-bar">
+      <button class="sgs-hamb" aria-label="Danh mục" t-on-click="() => this.s.menuOpen = true"><i class="fa fa-bars"/></button>
+      <small>Không gian SGS　›　<t t-esc="pages[s.page][0]"/></small>
       <nav>
         <WarehousePicker t-if="s.warehouses.length" warehouses="s.warehouses"
                          value="s.warehouse" onChange.bind="selectWarehouse"/>
         <button title="Làm mới" aria-label="Làm mới" t-att-disabled="s.busy" t-on-click="load"><i t-att-class="'fa fa-refresh ' + (s.busy ? 'fa-spin' : '')"/></button>
-        <button class="sgs-assistant-toggle" t-ref="chatButton" t-att-aria-expanded="s.chatOpen.toString()"
+        <button class="sgs-assistant-toggle" aria-label="Trợ lý SGS" t-ref="chatButton" t-att-aria-expanded="s.chatOpen.toString()"
                 t-on-click="() => this.s.chatOpen = !this.s.chatOpen">
-          <i class="fa fa-comments-o" aria-hidden="true"/> Trợ lý SGS
+          <i class="fa fa-comments-o" aria-hidden="true"/><span> Trợ lý SGS</span>
         </button>
       </nav>
     </header>
+    <main>
+      <header>
+        <div><h1><t t-if="!s.page">Tổng quan kho</t><t t-else="" t-esc="pages[s.page][0]"/></h1>
+          <small><t t-if="s.time">Cập nhật lúc <t t-esc="s.time"/> · </t>Đơn vị tính theo cái</small>
+        </div>
+        <button class="sgs-transfer" t-if="canTransfer and hasRoutes and r.size and s.page &lt; 4"
+                t-on-click="openTransfer"><i class="fa fa-plus"/> Điều chuyển</button>
+      </header>
     <ViewState t-if="s.busy" kind="'loading'" message.translate="Đang tải tồn kho…"/>
     <ViewState t-elif="s.error" kind="'error'" message="s.error" onRetry.bind="load"/>
     <ViewState t-elif="!s.warehouses.length" kind="'empty'"
@@ -24,32 +56,23 @@
     <ViewState t-elif="!s.products.length" kind="'empty'"
                message.translate="Chưa có mã hàng thuộc phạm vi báo cáo."/>
     <t t-else="">
-      <t t-set="r" t-value="report"/>
-      <section class="metrics">
-        <article t-foreach="r.cards" t-as="c" t-key="c[0]">
-          <div t-att-class="'symbol ' + c[3]"><i t-att-class="'fa fa-' + c[2]"/></div>
-          <div><span t-esc="c[0]"/><strong t-esc="fmt(c[1])"/></div>
-        </article>
-      </section>
-      <section class="charts">
-        <article>
-          <div class="sub"><h2>Tồn kho theo sản phẩm</h2><div class="legend">
-            <span><b class="dot positive"/>Chưa giữ chỗ</span><span><b class="dot held"/>Đã giữ chỗ</span>
-          </div></div>
-          <div class="bars" t-if="r.top.length">
-            <div class="bar" t-foreach="r.top" t-as="p" t-key="p.id">
-              <span t-esc="p.sku"/>
-              <div class="track">
-                <div class="fill" t-att-style="'width:' + 100*p.qty/r.top[0].qty + '%'">
-                  <div class="positive" t-att-style="'width:' + 100*Math.min(1,Math.max(0,p.available/p.qty)) + '%'"/>
-                </div>
-              </div>
-              <strong t-esc="fmt(p.qty)"/>
+      <t t-if="s.page === 0 or s.page === 5">
+        <section class="metrics">
+          <button t-foreach="r.cards" t-as="c" t-key="c[0]"
+                  t-on-click="() => this.navigate(c_index === 3 ? 4 : 1)">
+            <i t-att-class="'symbol fa fa-' + c[2] + ' ' + c[3]"/>
+            <span t-esc="c[0]"/><strong t-esc="fmt(c[1])"/><small t-esc="c[4]"/>
+          </button>
+        </section>
+        <section class="charts">
+          <article>
+            <div class="sub"><h2>Phân bổ theo kho</h2><small>Chưa giữ</small></div>
+            <div class="allocation" t-foreach="r.allocation" t-as="a" t-key="a.id">
+              <div class="sub"><span t-esc="a.name"/><strong><t t-esc="fmt(a.available)"/> cái</strong></div>
+              <div class="track"><div class="positive" t-att-style="'width:' + a.share + '%'"/></div>
             </div>
-          </div>
-          <div class="blank" t-else="">Không có sản phẩm tồn dương tại kho này.</div>
-          <small>Tối đa 5 mã có tồn thực tế cao nhất · Đơn vị tính chung</small>
-        </article>
+            <small>Độ dài thanh = chưa giữ / tồn thực tế</small>
+          </article>
         <article>
           <h2>Trạng thái tồn kho</h2>
           <div class="breakdown" t-if="r.size">
@@ -65,33 +88,88 @@
           <small>Dựa trên số lượng chưa giữ chỗ</small>
         </article>
       </section>
-      <article class="inventory">
+      </t>
+      <article t-if="s.page === 5">
+        <h2>Số liệu theo kho</h2>
+        <div class="sub sgs-line" t-foreach="r.allocation" t-as="w" t-key="w.id">
+          <b t-esc="w.name"/><span>Tồn <t t-esc="fmt(w.qty)"/> · Đã giữ <t t-esc="fmt(w.qty-w.available)"/> · Chưa giữ <t t-esc="fmt(w.available)"/></span>
+        </div>
+      </article>
+      <article t-elif="s.page === 3">
+        <form class="sgs-order" t-if="s.transfer" t-on-submit.prevent="prepare">
+          <h2>Soạn yêu cầu điều chuyển</h2>
+          <label>Sản phẩm<select t-model="s.transfer.product">
+            <option t-foreach="s.products" t-as="p" t-key="p.id" t-att-value="p.sku"><t t-esc="p.sku"/> · <t t-esc="p.name"/></option>
+          </select></label>
+          <label>Kho nguồn<select t-model="s.transfer.source">
+            <option t-foreach="s.warehouses" t-as="w" t-key="w.id" t-att-value="w.code" t-esc="w.name"/>
+          </select></label>
+          <label>Kho đích<select t-model="s.transfer.destination">
+            <option t-foreach="s.warehouses" t-as="w" t-key="w.id" t-att-value="w.code" t-esc="w.name"/>
+          </select></label>
+          <label>Số lượng<input type="number" min="0.001" step="0.001" required="required" t-model="s.transfer.quantity"/></label>
+          <small t-if="invalidDemoCode" role="alert">Mô phỏng cần mã sản phẩm và mã kho không có khoảng trắng. Hãy chọn mã khác.</small>
+          <small t-elif="!selection" role="alert">Mã hàng hoặc kho không xác định duy nhất. Hãy kiểm tra danh mục.</small>
+          <small t-elif="s.transfer.source === s.transfer.destination">Chọn hai kho khác nhau.</small>
+          <small t-if="conversation.draft or (!conversation.live and conversation.entries.length)">Hãy xử lý tin đang soạn hoặc xóa hội thoại tra cứu trước khi chuyển chế độ.</small>
+          <small t-else="">Kiểm tra rồi bấm Gửi trong trợ lý. Chỉ tạo phiếu nháp sau khi xác nhận.</small>
+          <div class="sub">
+            <button type="button" t-on-click="() => this.s.transfer = null">Đóng</button>
+            <button type="submit" class="sgs-transfer" t-att-disabled="invalidDemoCode or !selection or conversation.busy or !!conversation.draft or s.transfer.source === s.transfer.destination or (!conversation.live and conversation.entries.length > 0)">
+              <t t-if="demo">Soạn lệnh mô phỏng</t><t t-else="">Soạn lệnh Chat AI</t>
+            </button>
+          </div>
+        </form>
+        <h2>Đề xuất trong hội thoại</h2>
+        <p class="blank" t-if="!proposals.length">Chưa có đề xuất trong phiên này.</p>
+        <div class="sgs-line sub" t-foreach="proposals" t-as="e" t-key="e.id">
+          <div><b t-esc="e.proposal.product_name"/> · <t t-esc="fmt(e.proposal.quantity)"/>
+            <br/><small><t t-esc="e.proposal.source_warehouse_name"/> → <t t-esc="e.proposal.destination_warehouse_name"/></small>
+          </div>
+          <button t-on-click="() => this.showProposal(e.id)"><t t-esc="proposalText(e.proposal)"/> ›</button>
+        </div>
+      </article>
+      <article t-elif="s.page === 6">
+        <h2>Phạm vi được cấp</h2>
+        <p class="sgs-line" t-if="canTransfer">Được đề xuất và xác nhận điều chuyển giữa các kho hợp lệ.</p>
+        <p class="sgs-line" t-else="">Tra cứu kho · Điều chuyển qua Chat chưa khả dụng.</p>
+        <div t-foreach="s.warehouses" t-as="w" t-key="w.id" class="sgs-line sub"><b t-esc="w.name"/><span t-esc="w.code"/></div>
+      </article>
+      <article t-elif="s.page === 7">
+        <h2>Dự kiến · Chưa kết nối</h2>
+        <div class="sgs-line">Nhập và xuất kho</div><div class="sgs-line">Quét mã vạch</div>
+        <div class="sgs-line">Định giá tồn kho</div><div class="sgs-line">Tái đặt hàng</div>
+      </article>
+      <article t-else="" class="inventory">
         <div class="sub">
-          <h2>Chi tiết tồn kho <small t-esc="r.list.length"/></h2>
+          <h2><t t-if="s.page === 4">Mặt hàng cần kiểm tra</t><t t-elif="s.page === 2">Danh mục sản phẩm</t><t t-else="">Chi tiết tồn kho</t> <small t-esc="r.list.length"/></h2>
+          <button class="sgs-reset" t-on-click="() => this.navigate(this.s.page || 1)">
+            <t t-if="!s.page">Xem tất cả →</t><t t-else="">Xóa bộ lọc</t>
+          </button>
           <nav><ProductSearch value="s.search" onInput.bind="search"/>
             <select t-model="s.filter" aria-label="Lọc trạng thái">
               <option value="">Mọi trạng thái</option>
-              <option t-foreach="r.categories" t-as="c" t-key="c.key" t-att-value="c.key" t-esc="c.name"/>
+              <option t-foreach="r.categories" t-as="c" t-key="c.key" t-att-disabled="s.page === 4 and c.key === 'positive'" t-att-value="c.key" t-esc="c.name"/>
             </select>
           </nav>
         </div>
         <div class="scroll">
           <table>
-            <thead><tr><th>Sản phẩm</th><th>Mã SKU</th><th>Tồn thực tế</th><th>Đã giữ chỗ</th><th>Chưa giữ chỗ</th><th>Trạng thái</th></tr></thead>
+            <thead><tr><th>Sản phẩm</th><th t-if="s.page === 2">Mã vạch</th><th>Tồn thực tế</th><th>Đã giữ chỗ</th><th>Chưa giữ chỗ</th><th>Trạng thái</th></tr></thead>
             <tbody>
               <t t-foreach="r.list" t-as="p" t-key="p.id">
                 <tr>
                   <td><button class="product" t-att-aria-expanded="s.detail === p.id"
                       t-on-click="() => this.s.detail = this.s.detail === p.id ? null : p.id">
                     <i t-att-class="'fa fa-angle-' + (s.detail === p.id ? 'down' : 'right')"/>
-                    <t t-esc="p.name"/></button></td>
-                  <td t-esc="p.sku"/><td t-esc="fmt(p.qty)"/><td t-esc="fmt(p.held)"/>
+                    <t t-esc="p.name"/><span t-esc="p.sku"/></button></td>
+                  <td t-if="s.page === 2" t-esc="p.barcode || '—'"/><td t-esc="fmt(p.qty)"/><td t-esc="fmt(p.held)"/>
                   <td><strong t-esc="fmt(p.available)"/></td>
                   <td><span t-att-class="'tag ' + p.key" t-esc="label(p.key)"/></td>
                 </tr>
                 <t t-if="s.detail === p.id">
                   <tr class="detail" t-foreach="p.parts" t-as="part" t-key="part.id">
-                    <td colspan="2" t-esc="part.name"/><td t-esc="fmt(part.qty)"/>
+                    <td t-att-colspan="s.page === 2 ? 2 : 1" t-esc="part.name"/><td t-esc="fmt(part.qty)"/>
                     <td t-esc="fmt(part.held)"/><td t-esc="fmt(part.available)"/><td/>
                   </tr>
                 </t>

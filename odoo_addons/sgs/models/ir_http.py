@@ -16,7 +16,8 @@ def _chat_api_ready(env):
         return False
     try:
         env.user._sgs_check_chat_access()
-        return all(find_spec("odoo.addons.sgs.services." + name) is not None
+        from ..services.ai_adapter import is_configured
+        return is_configured() and all(find_spec("odoo.addons.sgs.services." + name) is not None
                    for name in ("ai_adapter", "tool_registry"))
     except (AccessError, ImportError, ValueError):
         return False
@@ -28,4 +29,8 @@ class IrHttp(models.AbstractModel):
     def session_info(self):
         info = super().session_info()
         info["sgs_chat_api_ready"] = _chat_api_ready(self.env)
+        info["sgs_chat_demo"] = info["sgs_chat_api_ready"] and os.getenv("SGS_AI_MODE") == "demo"
+        info["sgs_can_transfer"] = info["sgs_chat_api_ready"] and self.env.user.has_group(
+            "sgs.group_sgs_transfer_approver"
+        )
         return info

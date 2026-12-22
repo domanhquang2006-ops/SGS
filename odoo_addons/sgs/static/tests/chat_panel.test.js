@@ -6,6 +6,7 @@ import { animationFrame, click } from "@odoo/hoot-dom";
 import { Deferred } from "@odoo/hoot-mock";
 import { makeMockEnv, mountWithCleanup, patchWithCleanup } from "@web/../tests/web_test_helpers";
 import { rpc } from "@web/core/network/rpc";
+import { CHAT_MODE } from "@sgs/chat/chat_features";
 import { createChatSession } from "@sgs/chat/chat_session";
 import { chatSend } from "@sgs/core/contracts";
 import { getFeature } from "@sgs/core/feature_registry";
@@ -34,10 +35,11 @@ test("C1 - register each route once with its operation", () => {
 });
 
 test("C1 - dashboard opens, collapses and restores the session", async () => {
+    const summaries = [];
     patchWithCleanup(rpc, {
         async _rpc(route, params, settings) {
             if (route !== "/sgs/home/summary") return super._rpc(route, params, settings);
-            expect(params).toEqual({});
+            summaries.push(params);
             return stock;
         },
     });
@@ -49,6 +51,7 @@ test("C1 - dashboard opens, collapses and restores the session", async () => {
     expect(".sgs-chat textarea").toHaveCount(1);
     await click(".sgs-chat .welcome .fa-bar-chart");
     await animationFrame();
+    expect(summaries).toEqual([{ include_identifiers: true }, {}]);
     expect(".sgs-chat .assistant").toHaveText(/-3/);
     await click(".sgs-chat .close-chat");
     await animationFrame();
@@ -84,7 +87,7 @@ test("C1 - live chat forwards only the last ten previous messages", async () => 
     await chat.send("x".repeat(2001));
     for (let i = 0; i < 7; i++) await chat.send("item" + i);
     expect(calls.length).toBe(7);
-    expect(calls[0]).toEqual({ key: "chat.send", params: { message: "item0", history: [] } });
+    expect(calls[0]).toEqual({ key: "chat.send", params: { message: "item0", history: [], expected_mode: CHAT_MODE } });
     expect(calls[6].params.history.length).toBe(10);
     expect(calls[6].params.history[0]).toEqual({ role: "user", content: "item1" });
 });
@@ -168,7 +171,7 @@ test("C2 - local text stays local until a new empty conversation opts in", async
     chat.clear();
     chat.selectMode(true);
     await chat.send("Tea");
-    expect(calls).toEqual([["dashboard.summary", {}], ["chat.send", { message: "Tea", history: [] }]]);
+    expect(calls).toEqual([["dashboard.summary", {}], ["chat.send", { message: "Tea", history: [], expected_mode: CHAT_MODE }]]);
     chat.clear();
     expect(chat.live).toBe(false);
 });
@@ -418,4 +421,157 @@ test("SGS20 - expired proposal disables confirm and exposes status check", async
 
     expect(".sgs-proposal-card .proposal-confirm").toHaveCount(0);
     expect(".sgs-proposal-card .proposal-refresh").toHaveCount(1);
+});
+
+test("SGS43 - a stale tab cannot silently retry a changed chat mode", async () => {
+    await makeMockEnv();
+    const calls = [];
+    const chat = createChatSession({ call(key, params) {
+        calls.push([key, params.expected_mode]);
+        return { status: "error", error_code: "CHAT_MODE_CHANGED" };
+    } }, true);
+    await chat.send("Tea");
+    expect(calls).toEqual([["chat.send", CHAT_MODE]]);
+    expect(chat.state.draft).toBe("Tea");
+    expect(chat.state.entries.length).toBe(0);
+    expect(chat.state.error.includes("tải lại")).toBe(true);
+});
+
+test("SGS43 - mismatched choice blocks confirmation but leaves cancellation available", async () => {
+    await makeMockEnv();
+    for (const field of ["product_id", "source_warehouse_id", "destination_warehouse_id", "quantity"]) {
+        const calls = [];
+        const chat = createChatSession({ call(key) {
+            calls.push(key);
+            return key === "chat.send" ? proposalReply : { status: "ok", data: { state: "cancelled" } };
+        } }, true);
+        chat.state.selection = { [field]: 99 };
+        await chat.send("Chuyển SKU-9 4 WHA WHB");
+        const entry = chat.state.entries[1];
+        expect(entry.proposal.mismatch).toBe(true);
+        await chat.confirmProposal(entry.id);
+        await chat.cancelProposal(entry.id);
+        expect(calls).toEqual(["chat.send", "transfer.cancel"]);
+    }
+});
+
+test("SGS43 - a reload recovers a draft by ID without replaying a write", async () => {
+    await makeMockEnv();
+    const calls = [];
+    const chat = createChatSession({ call(key, params) {
+        calls.push([key, params]);
+        return { status: "ok", data: { proposal_id: 15, state: "succeeded", picking_id: 17 } };
+    } });
+    chat.state.lookupId = "15";
+    await chat.lookupStatus();
+    expect(chat.state.found.picking_id).toBe(17);
+    expect(calls).toEqual([["transfer.status", { proposal_id: 15 }]]);
+    chat.clear();
+    expect(chat.state.found).toBe(null);
+});
+
+test("SGS43 - denied lookups remove previous results", async () => {
+    await makeMockEnv();
+    const chat = createChatSession({ call() { return { status: "error", error_code: "ACCESS_DENIED" }; } });
+    chat.state.found = { picking_id: 17 };
+    chat.state.lookupId = "15";
+    await chat.lookupStatus();
+    expect(chat.state.found).toBe(null);
+    expect(Boolean(chat.state.lookupError)).toBe(true);
+});
+
+test("SGS43 - server mode changes keep unresolved cards accessible", async () => {
+    await makeMockEnv();
+    const chat = createChatSession({ call() { return { status: "error", error_code: "CHAT_MODE_CHANGED" }; } }, true);
+    chat.state.entries = [{ id: 1, proposal: { ...sampleProposal, state: "pending", statusRequired: true } }];
+    await chat.send("Tea");
+    expect(chat.state.entries[0].proposal.proposal_id).toBe(15);
+    expect(chat.state.error.includes("ghi số đề xuất")).toBe(true);
+});
+
+const transferSelection = {
+    product_id: 3, source_warehouse_id: 2, destination_warehouse_id: 5, quantity: 4,
+};
+const clarification = {
+    status: "needs_input",
+    data: [{ product_id: 3, code: "A", name: "Tea" }, { product_id: 8, code: "AA", name: "Tea A" }],
+};
+
+test("SGS43 - repeated clarifications cannot bypass transfer selection checks", async () => {
+    await makeMockEnv();
+    for (const field of Object.keys(transferSelection)) {
+        const calls = [];
+        const replies = [
+            clarification,
+            { status: "needs_input", data: null, message: "Which warehouse?" },
+            { ...proposalReply, data: { ...proposalReply.data, proposal: { ...sampleProposal, [field]: 8 } } },
+            { status: "ok", data: { state: "cancelled" } },
+        ];
+        const chat = createChatSession({ call(key) {
+            calls.push(key);
+            return replies.shift();
+        } }, true);
+        chat.state.selection = { ...transferSelection };
+        await chat.send("Chuyển A 4 WHA WHB");
+        await chat.send("Tea A AA");
+        expect(chat.state.selection).toEqual(transferSelection);
+        await chat.send("WHA");
+        const entry = chat.state.entries.at(-1);
+        expect(entry.proposal.mismatch).toBe(true);
+        expect(chat.state.selection).toBe(null);
+        await chat.confirmProposal(entry.id);
+        await chat.cancelProposal(entry.id);
+        expect(calls).toEqual(["chat.send", "chat.send", "chat.send", "transfer.cancel"]);
+    }
+});
+
+test("SGS43 - matching clarification allows explicit confirmation once", async () => {
+    await makeMockEnv();
+    const calls = [];
+    const replies = [clarification, proposalReply, {
+        status: "ok",
+        data: { proposal_id: 15, state: "succeeded", picking_id: 7, picking_name: "WH/7", picking_state: "draft" },
+    }];
+    const chat = createChatSession({ call(key) {
+        calls.push(key);
+        return replies.shift();
+    } }, true);
+    chat.state.selection = { ...transferSelection };
+    await chat.send("Chuyển A 4 WHA WHB");
+    await chat.send("Tea A");
+    const entry = chat.state.entries.at(-1);
+    expect(chat.state.selection).toBe(null);
+    expect(calls).toEqual(["chat.send", "chat.send"]);
+    await chat.confirmProposal(entry.id);
+    await chat.confirmProposal(entry.id);
+    expect(calls).toEqual(["chat.send", "chat.send", "transfer.confirm"]);
+    expect(entry.proposal.picking_id).toBe(7);
+});
+
+test("SGS43 - ending a clarification without a proposal releases the selection", async () => {
+    await makeMockEnv();
+    const replies = [clarification, { status: "ok", data: { reply: "Tea", tools_used: [] } }];
+    const chat = createChatSession({ call: () => replies.shift() }, true);
+    chat.state.selection = { ...transferSelection };
+    await chat.send("Chuyển A 4 WHA WHB");
+    expect(chat.state.selection).toEqual(transferSelection);
+    await chat.send("Tea A");
+    expect(chat.state.selection).toBe(null);
+});
+
+test("SGS43 - clear and company changes discard unfinished selections", async () => {
+    await makeMockEnv();
+    let scope = "A";
+    const chat = createChatSession({ call: () => clarification }, true, () => scope, true);
+    chat.state.selection = { ...transferSelection };
+    await chat.send("Chuyển A 4 WHA WHB");
+    chat.clear();
+    expect(chat.state.selection).toBe(null);
+    chat.selectMode(true);
+    chat.state.selection = { ...transferSelection };
+    await chat.send("Chuyển A 4 WHA WHB");
+    scope = "B";
+    expect(chat.checkScope()).toBe(false);
+    expect(chat.state.selection).toBe(null);
+    expect(chat.state.entries.length).toBe(0);
 });

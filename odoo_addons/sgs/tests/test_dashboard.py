@@ -58,3 +58,12 @@ class TestSgsDashboard(TransactionCase):
         result = self.controller._response(user.with_user(user).env, {})
         self.assertEqual(result["error_code"], "ACCESS_DENIED")
         self.assertIsNone(result["data"])
+
+    def test_summary_identifiers_are_opt_in(self):
+        old = self.response()["data"]
+        self.assertEqual(set(old["warehouses"][0]), {"id", "name"})
+        self.assertEqual(set(old["products"][0]), {"id", "sku", "name", "stock"})
+        new = self.response(include_identifiers=True)["data"]
+        self.assertEqual(new["warehouses"][0]["code"], "SGRA")
+        self.assertIn("barcode", new["products"][0])
+        self.assertEqual(self.response(include_identifiers=1)["error_code"], "INVALID_INPUT")

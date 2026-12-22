@@ -4,7 +4,7 @@ import { reactive } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { user } from "@web/core/user";
-import { CHAT_API_READY } from "./chat_features";
+import { CHAT_API_READY, CHAT_MODE } from "./chat_features";
 
 function scope() {
     return JSON.stringify([user.userId, user.context.allowed_company_ids]);
@@ -70,15 +70,22 @@ function proposalErrorMessage(code, correlationId) {
 }
 
 export function createChatSession(sgs, live = false, getScope = scope, available = CHAT_API_READY) {
-    const state = reactive({ live, entries: [], warehouses: [], draft: "", busy: false, error: "" });
+    const emptyLookup = { lookupId: "", looking: false, found: null, lookupError: "" };
+    const state = reactive({
+        live, selection: null, entries: [], warehouses: [], draft: "", busy: false, error: "", ...emptyLookup,
+    });
+    let lookupVersion = 0;
     let owner = getScope();
     let sequence = 0;
 
     function clear(resetWarehouses = false) {
         sequence++;
+        lookupVersion++;
         owner = getScope();
         Object.assign(state, {
             live: false,
+            selection: null,
+            ...emptyLookup,
             entries: [],
             draft: "",
             busy: false,
@@ -112,6 +119,7 @@ export function createChatSession(sgs, live = false, getScope = scope, available
         if (!checkScope() || state.busy) return;
         const message = value.trim();
         if (!message || Array.from(message).length > 2000) return;
+        const selection = state.selection;
         const history = state.entries.filter(item => item.content)
             .slice(-10).map(({ role, content }) => ({ role, content: Array.from(content).slice(0, 2000).join("") }));
         const id = ++sequence;
@@ -120,7 +128,7 @@ export function createChatSession(sgs, live = false, getScope = scope, available
         state.draft = "";
         try {
             const result = state.live
-                ? await sgs.call("chat.send", { message, history })
+                ? await sgs.call("chat.send", { message, history, expected_mode: CHAT_MODE })
                 : await sgs.call("dashboard.summary", {});
             if (!checkScope() || id !== sequence) return;
             if (result.status === "error") {
@@ -139,8 +147,13 @@ export function createChatSession(sgs, live = false, getScope = scope, available
                 answer.content = result.data.reply;
                 if (result.data.proposal) {
                     answer.proposal = createProposalState(result.data.proposal);
+                    if (selection && Object.entries(selection).some(([k, v]) => answer.proposal[k] !== v)) {
+                        answer.proposal.mismatch = true;
+                    }
                 }
             }
+            // Clarification is part of the same transfer, even across multiple turns.
+            if (result.status !== "needs_input") state.selection = null;
             state.entries.push({ id: id * 2, role: "user", content: message }, answer);
             state.entries = state.entries.slice(-40);
         } catch (error) {
@@ -151,6 +164,14 @@ export function createChatSession(sgs, live = false, getScope = scope, available
                 return;
             }
             state.draft = message;
+            if (error.code === "CHAT_MODE_CHANGED" || (state.live && error.code === "INVALID_INPUT")) {
+                const unresolved = state.entries.some(e => e.proposal &&
+                    (e.proposal.statusRequired || e.proposal.busy || ["pending", "processing"].includes(e.proposal.state)));
+                state.error = unresolved
+                    ? _t("Chưa gửi lại. Kiểm tra đề xuất cũ và ghi số đề xuất trước khi tải lại. Sau đó dùng Tra cứu đề xuất để xem kết quả.")
+                    : _t("Kiểm tra nội dung và chế độ Chat. Nếu phiên bản đã thay đổi, hãy tải lại trang trước khi gửi.");
+                return;
+            }
             if (error.code === "AI_UNAVAILABLE" && !error.outcomeUnknown) {
                 state.error = _t("AI chưa sẵn sàng. Nội dung được giữ lại và chưa gửi lại.");
                 return;
@@ -169,7 +190,7 @@ export function createChatSession(sgs, live = false, getScope = scope, available
         const entry = state.entries.find(item => item.id === entryId && item.proposal);
         if (!entry) return;
         const card = entry.proposal;
-        if (card.busy) return;
+        if (card.busy || (card.mismatch && featureKey === "transfer.confirm")) return;
         const isStatus = featureKey === "transfer.status";
         if (!isStatus && (card.statusRequired || card.state !== "pending")) return;
 
@@ -251,6 +272,26 @@ export function createChatSession(sgs, live = false, getScope = scope, available
         }
     }
 
+    // Recovery is read-only. Never replay a lost confirmation or persist chat data.
+    async function lookupStatus() {
+        if (!checkScope() || state.looking) return;
+        const proposal_id = Number(state.lookupId);
+        const version = ++lookupVersion;
+        Object.assign(state, { looking: true, found: null, lookupError: "" });
+        try {
+            const result = await sgs.call("transfer.status", { proposal_id });
+            if (!checkScope() || version !== lookupVersion) return;
+            if (result.status === "ok") state.found = result.data;
+            else state.lookupError = proposalErrorMessage(result.error_code, result.correlation_id);
+        } catch {
+            if (checkScope() && version === lookupVersion) {
+                state.lookupError = _t("Không tra cứu được đề xuất. Kiểm tra số đề xuất và kết nối.");
+            }
+        } finally {
+            if (version === lookupVersion) state.looking = false;
+        }
+    }
+
     function confirmProposal(entryId) {
         return runProposalAction(entryId, "transfer.confirm");
     }
@@ -273,6 +314,7 @@ export function createChatSession(sgs, live = false, getScope = scope, available
         confirmProposal,
         cancelProposal,
         refreshProposalStatus,
+        lookupStatus,
         clear,
         checkScope,
     };
