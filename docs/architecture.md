@@ -1,6 +1,6 @@
 # SGS — Kiến trúc giải pháp và thiết kế tích hợp AI
 
-Trạng thái ngày 17/12/2026 — C.1 chạy cục bộ. Các phần tích hợp AI và xác nhận phiếu mô tả đích của MVP.
+Bản tích hợp `staging` tại `2cbbbe8` ngày 22/12/2026. Mục 17 và [luồng thực thi](sgs-integration.md) mô tả mã hiện có. Các mô hình mở rộng, sơ đồ đích và tiêu chí thiết kế ở phần khác phục vụ đối chiếu yêu cầu. Bộ kiểm thử dùng phản hồi AI mô phỏng.
 Vai trò phụ trách: Solution Architect — Kiến trúc sư giải pháp.
 
 ## 1. Mục tiêu tài liệu
@@ -12,7 +12,7 @@ Tài liệu giúp người phát triển xác định vị trí triển khai ch�
 người kiểm thử xác định các tình huống cần kiểm tra và nhóm thống nhất
 những quyết định kỹ thuật.
 
-Đọc [sơ đồ vận hành C.1 và hướng dẫn ghép tính năng](sgs-integration.md) trước khi sửa mã. Mục 17 ghi cây hiện tại, mục 19 ghi ràng buộc Odoo, mục 20 mô tả hợp đồng cần kiểm tra khi ghép các nhánh.
+Đọc [luồng nghiệp vụ, hợp đồng và điểm ghép](sgs-integration.md) trước khi sửa mã. Mục 19 ghi ràng buộc Odoo, mục 20 ghi các hợp đồng thiết kế. Khi triển khai, đối chiếu thêm `contracts.js` và hàm xử lý ở máy chủ.
 
 ## 2. Nguồn và trạng thái xác minh
 
@@ -26,7 +26,7 @@ Nguồn đề tài:
 | Kiến trúc dữ liệu, cầu nối và dịch vụ AI | Trang 8 | Đã xác minh trong đề tài |
 | Dự báo, Copilot, đánh giá nhà cung cấp, phát hiện bất thường | Trang 9 | Đã xác minh trong đề tài |
 | Bốn nhóm người dùng trực tiếp | Trang 12 | Đã xác minh trong đề tài |
-| Cài và nâng cấp SGS trên Odoo 19 Community | Docker, 14/14 bài Python mỗi lượt, 24/24 HOOT trên Chrome | Đã chạy cục bộ, chưa nghiệm thu trên 5 máy |
+| Cài và nâng cấp SGS trên Odoo 19 Community | [CI 2cbbbe8](https://github.com/domanhquang2006-ops/SGS/actions/runs/50979489552) đạt 85 Python mỗi lượt bản mới, 49 HOOT, 3 tình huống đồng thời | Cần nghiệm thu riêng trên từng máy |
 | Hiệu năng và hiệu quả kinh doanh | Chưa có kết quả đo của SGS | Chưa kiểm tra |
 
 Các số liệu hiệu quả trong đề tài không được xem là kết quả của SGS
@@ -68,7 +68,7 @@ Nhóm cần xác nhận chức năng của phiên bản đầu tiên. Tài liệ
 
 ## 5. Kiến trúc thành phần
 
-C.1 chạy trong một addon `sgs`. Dashboard và Chat cùng gọi dịch vụ `sgs` trong trình duyệt. Bộ đăng ký ánh xạ tên tính năng sang đường dẫn và hợp đồng. Odoo xác thực, áp quyền và đọc tồn. Bảng dưới mô tả đích mở rộng, gồm cả dịch vụ AI và kho tài liệu chưa nối vào C.1.
+Dashboard và Chat cùng gọi dịch vụ `sgs` trong trình duyệt. Bộ đăng ký ánh xạ tên tính năng sang đường dẫn và hợp đồng. Odoo xác thực, kiểm tra quyền và xử lý tồn kho. Bộ điều phối Chat và bộ kết nối AI nằm trong addon `sgs`. Bảng dưới là thiết kế đích, gồm cả kho tài liệu dự kiến.
 
 | Thành phần | Trách nhiệm |
 | --- | --- |
@@ -204,7 +204,7 @@ mã tương quan; hạn chế ghi nội dung hội thoại và dữ liệu nhạ
 
 | Nội dung | Trạng thái và việc cần làm |
 | --- | --- |
-| Odoo 19 Community | Đã cài và nâng cấp C.1 trong Docker. Lặp lại trên 5 máy theo SGS-13 |
+| Odoo 19 Community | Đã cài và nâng cấp trong Docker. Lặp lại trên 5 máy theo SGS-13 |
 | Barcode, Batch Picking và kế toán | Kiểm tra tính sẵn có, giấy phép và phụ thuộc trên bản dùng |
 | FastAPI | Phương án dịch vụ AI trong đề tài; cần thử kết nối |
 | Celery/Redis | Đánh giá nhu cầu tác vụ nền và cách vận hành |
@@ -250,7 +250,7 @@ bằng chứng trên môi trường SGS:
 - [Odoo 19 — ORM](https://www.odoo.com/documentation/19.0/developer/reference/orm.html)
 - [Odoo 19 — Restrict data access](https://www.odoo.com/documentation/19.0/developer/tutorials/restrict_data_access.html)
 
-## 17. Kiến trúc mã nguồn C.1
+## 17. Kiến trúc mã nguồn tích hợp
 
 ### 17.1. Cây thư mục
 
@@ -260,10 +260,22 @@ Cây dưới đây liệt kê các tệp nguồn trong [addon sgs](../odoo_addon
 odoo_addons/sgs/
 ├── __init__.py, __manifest__.py
 ├── controllers/
-│   └── __init__.py, dashboard.py
+│   └── __init__.py, dashboard.py, chat_controller.py
 ├── models/
-│   └── __init__.py, res_users.py
-├── security/sgs_groups.xml
+│   └── __init__.py, res_users.py, ir_http.py, product_product.py, transfer_proposal.py
+├── security/
+│   └── sgs_groups.xml, ir.model.access.csv, transfer_rules.xml
+├── demo/
+│   └── warehouse_demo.xml, product_demo.xml
+├── migrations/19.0.1.0.1/post-demo-stock.py
+├── services/
+│   ├── __init__.py, inventory_service.py, transfer_service.py, tool_registry.py
+│   ├── chat_orchestrator.py, ai_adapter.py, prompts.py
+│   ├── ai/
+│   │   ├── __init__.py, demo.py, gemini_provider.py, grok_provider.py
+│   │   └── system_prompt.py, tool_schemas.py
+│   └── providers/
+│       └── __init__.py, gemini.py, grok.py
 ├── views/
 │   └── res_users_views.xml, dashboard.xml
 ├── static/
@@ -281,7 +293,10 @@ odoo_addons/sgs/
 │   └── tests/
 │       └── sgs_service.test.js, dashboard.test.js, chat_panel.test.js
 └── tests/
-    └── __init__.py, test_auth.py, test_dashboard.py
+    ├── __init__.py, common.py, test_auth.py, test_dashboard.py
+    ├── test_ai_adapter.py, test_ai_providers.py, test_chat_availability.py
+    ├── test_chat_controller.py, test_tool_registry.py, test_mvp_base_data.py
+    └── test_mvp_qa.py, test_transfer_proposal.py, test_transfer_concurrency.py
 ```
 
 ### 17.2. Trách nhiệm và giới hạn
@@ -290,6 +305,11 @@ odoo_addons/sgs/
 | --- | --- |
 | `__init__.py`, `__manifest__.py` | Nạp gói Python, phụ thuộc, XML, tài nguyên cho giao diện và bộ kiểm thử riêng biệt |
 | `security`, `models/res_users.py`, `views/res_users_views.xml` | Nhóm SGS, quyền sửa danh sách kho, kiểm tra người dùng, công ty và kho |
+| `controllers/chat_controller.py`, `models/ir_http.py` | Phiên Odoo, cờ khả dụng, kiểm tra đầu vào và chuyển yêu cầu cho bộ điều phối |
+| `services/inventory_service.py`, `tool_registry.py` | Đọc tồn dùng chung và giới hạn công cụ theo quyền |
+| `services/chat_orchestrator.py`, `ai_adapter.py`, `providers/`, `ai/` | Chọn cách hiểu lệnh, giới hạn thời gian và vòng gọi công cụ |
+| `services/transfer_service.py`, `models/transfer_proposal.py` | Kiểm tra tuyến, lập đề xuất, khóa bản ghi và tạo phiếu nháp |
+| `demo/`, `models/product_product.py`, `migrations/` | Kho, tài khoản, giao dịch mẫu và bổ sung dữ liệu khi nâng cấp |
 | `views/dashboard.xml`, `controllers/dashboard.py` | Menu và hành động Odoo, API đọc tồn theo quyền |
 | `core/contracts.js`, `feature_registry.js` | Xác thực đầu vào, đầu ra và đăng ký khóa tính năng duy nhất |
 | `core/api_client.js`, `sgs_service.js` | Gửi RPC, giới hạn thông báo lỗi, điều phối yêu cầu theo ID đề xuất |
@@ -302,7 +322,7 @@ odoo_addons/sgs/
 
 OWL gọi `sgs.call(key, payload)`. Chỉ lớp giao tiếp gửi RPC. Kiểm tra trên trình duyệt hỗ trợ trải nghiệm người dùng. Máy chủ kiểm tra lại quyền, tham số và nghiệp vụ cho từng lần gọi.
 
-C.1 chưa chứa mô hình đề xuất, dịch vụ điều chuyển hoặc bộ điều phối AI của các nhánh khác. Xem [sơ đồ tích hợp](sgs-integration.md) để xác định nơi ghép chúng.
+[Sơ đồ tích hợp](sgs-integration.md) theo sát đường đi từ giao diện tới các dịch vụ Odoo và phiếu nháp.
 
 ### 17.4. Nguyên tắc tổ chức
 
@@ -333,7 +353,7 @@ Tham khảo cấu trúc mô-đun:
 
 ## 18. Đề xuất MVP: Tra cứu tồn kho và lập phiếu điều chuyển nháp
 
-C.1 đã kiểm tra đường đọc tồn qua Dashboard. Phần lập phiếu dưới đây là tiêu chí tích hợp cần nghiệm thu riêng.
+Đường đọc tồn và xác nhận đề xuất đã nối với Odoo. Dùng các tiêu chí sau để nghiệm thu lại khi thay đổi vai trò, dữ liệu kho hoặc nhà cung cấp AI.
 
 ### 18.1. Mục tiêu và giá trị
 
@@ -397,7 +417,7 @@ Không diễn đạt số lượng trên phiếu nháp là số lượng đã đ
 | Xác nhận bằng nút giao diện | Gắn xác nhận với đúng đề xuất do máy chủ lưu | Cần quản lý trạng thái đề xuất |
 | Chưa dùng RAG cho số liệu tồn | Số liệu được lấy trực tiếp qua công cụ Odoo | Chưa hỗ trợ hỏi đáp tài liệu |
 
-Dịch vụ AI chạy ở tiến trình riêng vẫn là phương án mở rộng. C.1 chỉ cần Odoo và PostgreSQL.
+Hiện Odoo chạy mã điều phối ngay trong addon. Bản mô phỏng cần hai dịch vụ Odoo và PostgreSQL. Tách dịch vụ AI thành tiến trình riêng là phương án mở rộng.
 
 MCP được đề tài nêu rõ nhưng chưa được xác định mức bắt buộc cho phiên bản
 đầu. Nếu nhóm/người hướng dẫn yêu cầu MCP ngay trong MVP, phải bổ sung
@@ -547,7 +567,7 @@ Mỗi thử nghiệm ghi câu hỏi, thiết lập, bước chạy, kết quả 
 Chỉ chuyển trạng thái từ đề xuất sang thiết kế đã thống nhất khi các lựa
 chọn được nhóm duyệt và các điểm rủi ro quan trọng có bằng chứng.
 
-## 19. Kiểm chứng Odoo 19 Community cho luồng MVP
+## 19. Khảo sát mã nguồn Odoo 19 Community và đối chiếu với SGS
 
 ### 19.1. Nguồn và giới hạn kiểm chứng
 
@@ -556,28 +576,18 @@ ghim tại commit:
 
 b2d91ae393ddf57ebb0acc9e6062cf581a35c983
 
-Các kết luận “Đã xác minh” trong mục này là kết quả đọc mã nguồn,
-không phải kết quả chạy trên môi trường SGS.
+Các dẫn nguồn [O1]–[O13] ghi nhận hành vi đọc từ mã Odoo ở thời điểm khảo sát. Bản Docker dùng trong CI chạy Odoo 19, chưa đối chiếu từng tệp với commit Odoo ghim ở trên.
 
-Chưa kiểm tra:
+**Đối chiếu SGS ngày 22/12/2026.** Bản tích hợp `2cbbbe8` đã qua cài mới, nâng cấp và nâng cấp lại trong [CI](https://github.com/domanhquang2006-ops/SGS/actions/runs/50979489552). Bộ kiểm thử có dữ liệu hai kho, kiểm tra quyền, tạo phiếu nháp và ba tình huống đồng thời. Xem [kết quả và giới hạn](sgs-integration.md) ở mục 8.
 
-- Cài đặt mô-đun SGS trên Odoo.
-- Cấu hình hai kho và loại hoạt động trên cơ sở dữ liệu thử.
-- Tạo phiếu bằng tài khoản hạn chế.
-- Tính toàn vẹn khi xác nhận đồng thời.
-- Hành vi khi có mô-đun bổ sung thay đổi nghiệp vụ.
-
-Mục này xác nhận sự tồn tại và hành vi đọc được của các thành phần Odoo;
-không đánh dấu toàn bộ các thử nghiệm tại mục 18.11 là đã hoàn thành.
+Chưa đánh giá ảnh hưởng của các addon khác làm thay đổi quy trình kho. Cần nghiệm thu từng tiêu chí ở mục 18.11 trên môi trường đích trước khi phát hành.
 
 ### 19.2. Mô-đun nền tảng
 
 Đã xác minh: mô-đun Inventory có tên kỹ thuật stock và có mã nguồn
 trong kho Community, khai báo giấy phép LGPL-3. [O1]
 
-Đề xuất: mô-đun SGS phụ thuộc stock cho luồng MVP.
-Các phụ thuộc giao diện bổ sung phải được khai báo theo cách triển khai
-thực tế; chưa khẳng định manifest của SGS đã được kiểm thử.
+[Manifest SGS](../odoo_addons/sgs/__manifest__.py) khai báo `base`, `web` và `stock`. CI đã cài addon cùng các phụ thuộc này và nạp tài nguyên OWL để chạy HOOT.
 
 Không cần xây dựng bảng sản phẩm, kho hoặc phiếu điều chuyển thay thế
 các model chuẩn dưới đây.
@@ -756,8 +766,7 @@ Không gọi qua chatbot:
 Đã xác minh: action_assign() có thể xác nhận phiếu nháp và giữ chỗ;
 button_validate() có thể xác nhận rồi thực hiện bước hoàn tất. [O8]
 
-Chưa chạy thử: tạo phiếu theo dữ liệu trên có giữ nguyên draft và không
-thay đổi quantity/reserved_quantity trên môi trường SGS hay không.
+**Đối chiếu SGS.** `test_confirm_and_retry` trong [test_transfer_proposal.py](../odoo_addons/sgs/tests/test_transfer_proposal.py) kiểm tra phiếu nháp và gửi lặp. [POC-02](../odoo_addons/sgs/tests/test_transfer_concurrency.py) đối chiếu tồn và lượng giữ chỗ trước, sau khi hai phiên cùng thao tác trên một đề xuất.
 
 ### 19.8. Quyền chuẩn Odoo và quyền bổ sung SGS
 
@@ -784,13 +793,12 @@ Hệ quả đối với SGS:
 
 - Không coi Inventory User là vai trò chỉ đọc.
 - Không cấp Inventory Administrator chỉ để cho phép chatbot tạo phiếu.
-- Cần nhóm quyền SGS riêng cho hành động xác nhận tạo phiếu nháp.
-- Cần cấu hình kho được phép và kiểm tra cả nguồn lẫn đích tại máy chủ.
+- Nhóm `sgs.group_sgs_transfer_approver` cho phép xác nhận theo nghiệp vụ SGS.
+- `_sgs_check_transfer_access` kiểm tra kho nguồn và kho đích trên máy chủ.
 - Danh tính và công ty lấy từ phiên đăng nhập, không từ câu trả lời AI.
 - Mọi điểm vào công khai của SGS đều phải kiểm tra lại quyền.
 
-Đề xuất dùng check_access() hoặc has_access() của ORM cho quyền model
-và bản ghi, kết hợp chính sách kho của SGS. [O11]
+SGS dùng `check_access()` của ORM kết hợp kiểm tra kho trong `models/res_users.py`. Xem cơ chế của Odoo ở [O11].
 
 Kiểm tra quyền tạo trên model không thay thế kiểm tra quyền đọc sản phẩm,
 loại hoạt động, kho, vị trí hoặc các quy tắc áp dụng khi create().
@@ -800,27 +808,19 @@ Nếu cần cấm một người dùng tạo phiếu từ mọi giao diện/API 
 thiết kế lại quyền toàn hệ thống; một nhóm SGS hoặc việc ẩn nút chat
 không tự thu hồi quyền chuẩn mà người đó đã có.
 
-### 19.9. Phần SGS cần tự xây dựng
+### 19.9. Phần SGS đã bổ sung vào Odoo
 
-Các tên dưới đây là đề xuất mới, chưa tồn tại trong mã nguồn SGS:
+| Yêu cầu từ khảo sát | Triển khai tại `2cbbbe8` |
+| --- | --- |
+| Quyền Chat, duyệt và phạm vi kho | [Nhóm SGS](../odoo_addons/sgs/security/sgs_groups.xml) và [người dùng](../odoo_addons/sgs/models/res_users.py) với `allowed_warehouse_ids` |
+| Lưu đề xuất trước khi tạo phiếu | [`sgs.transfer.proposal`](../odoo_addons/sgs/models/transfer_proposal.py) lưu chủ sở hữu, công ty, sản phẩm, kho nguồn và đích, số lượng, đơn vị, hạn, trạng thái và liên kết `picking_id` |
+| Chặn sửa trạng thái và phiếu kết quả qua RPC | [Quyền mô hình](../odoo_addons/sgs/security/ir.model.access.csv), [quy tắc bản ghi](../odoo_addons/sgs/security/transfer_rules.xml) và kiểm tra phía máy chủ chặn tạo, sửa, sao chép, xóa trực tiếp |
+| Xác nhận và hủy đồng thời | [`_perform_action`](../odoo_addons/sgs/services/transfer_service.py) lấy khóa `try_lock_for_update()` trước khi ghi. Khi khóa thất bại, trả `OPERATION_FAILED`. Khi lấy được khóa, đọc lại bản ghi và kiểm tra quyền trước khi đổi trạng thái |
+| Xác nhận lại sau khi đã thành công | Máy chủ trả kết quả của phiếu liên kết. Trường `origin` chứa `SGS/<số đề xuất>` để truy vết. Việc chống lặp dựa vào khóa và trạng thái của cùng đề xuất |
 
-- Nhóm cho phép xác nhận tạo phiếu nháp qua chatbot.
-- Cấu hình kho được phép theo người dùng.
-- Model đề xuất điều chuyển, ví dụ sgs.transfer.proposal.
-- Liên kết từ đề xuất sang stock.picking đã tạo.
-- Phương thức xác nhận có kiểm tra chủ sở hữu, hạn dùng và quyền.
-- Cơ chế bảo đảm một đề xuất chỉ tạo tối đa một phiếu khi chạy đồng thời.
+Đọc trạng thái không cần khóa ghi. Nếu mất phản hồi, tra cứu đề xuất cũ trước khi thao tác tiếp. Hai đề xuất khác ID có thể tạo hai phiếu dù nội dung giống nhau.
 
-Model đề xuất cần quản lý người sở hữu, công ty, sản phẩm, nguồn/đích,
-số lượng, đơn vị tính, thời hạn, trạng thái và phiếu kết quả.
-
-ACL, record rule và phương thức máy chủ phải ngăn người dùng tự sửa
-người sở hữu, trạng thái thành công hoặc phiếu kết quả bằng yêu cầu RPC.
-
-origin chỉ phục vụ truy vết, không phải khóa chống tạo trùng.
-Cách khóa và ràng buộc chống trùng cần thiết kế, kiểm thử riêng.
-
-### 19.10. Thử nghiệm cần thực hiện tiếp
+### 19.10. Danh sách đối chiếu khi nghiệm thu hoặc thay đổi cấu hình
 
 | Thử nghiệm | Kết quả cần quan sát |
 | --- | --- |
@@ -836,7 +836,7 @@ Cách khóa và ràng buộc chống trùng cần thiết kế, kiểm thử ri�
 | Hai xác nhận đồng thời | Một đề xuất chỉ liên kết đúng một phiếu |
 | Mất phản hồi sau thực thi | Tra lại kết quả, không tạo thêm phiếu |
 
-Chỉ sau các thử nghiệm mới xác nhận tính khả thi vận hành cho môi trường SGS.
+Ghi lại kết quả từng tình huống với đúng phiên bản mã, người dùng và cấu hình kho. Các dòng trên là tiêu chí đối chiếu, kết quả tự động của bản tích hợp nằm ở [mục 8](sgs-integration.md).
 
 ### 19.11. Nguồn mã đã kiểm tra
 
@@ -859,7 +859,7 @@ nhánh thay đổi liên tục.
 
 ## 20. Hợp đồng công cụ và xác nhận cho MVP
 
-Trình duyệt C.1 đã khai báo hợp đồng. Hiện chỉ đường đọc Dashboard nối tới máy chủ. Xem [bảng API và điều kiện bật Chat](sgs-integration.md).
+Trình duyệt đã nối năm tính năng qua dịch vụ `sgs`. Đọc [bảng API và điều kiện bật Chat](sgs-integration.md) để đối chiếu với thiết kế dưới đây.
 Mục này cụ thể hóa mục 18.6–18.9 và sử dụng phạm vi dữ liệu tại mục 19.4.
 
 ### 20.1. Quy tắc chung
@@ -872,8 +872,7 @@ Mục này cụ thể hóa mục 18.6–18.9 và sử dụng phạm vi dữ li�
 - ID do AI đề nghị vẫn phải được máy chủ xác minh.
 - Phản hồi chỉ chứa các trường được định nghĩa cho tác vụ.
 
-Các tên và kiểu dữ liệu dưới đây là hợp đồng SGS đề xuất,
-không phải API chuẩn đã tồn tại trong Odoo.
+Tên công cụ và cấu trúc phản hồi dưới đây thuộc addon SGS. Xem [bộ đăng ký công cụ](../odoo_addons/sgs/services/tool_registry.py) để kiểm tra tên và tham số thực thi.
 
 ### 20.2. Cấu trúc phản hồi chung
 
@@ -897,25 +896,16 @@ Không dùng phản hồi lỗi để tiết lộ dữ liệu ngoài quyền.
 
 | Trường | Kiểu | Quy tắc |
 | --- | --- | --- |
-| query | Chuỗi | Bắt buộc, không rỗng sau khi loại khoảng trắng đầu/cuối |
+| query | Chuỗi | Bắt buộc, không rỗng, tối đa 120 ký tự |
+| limit | Số nguyên | Tùy chọn, từ 1 đến 20 |
 
-Máy chủ tìm trong sản phẩm đang hoạt động, thuộc phạm vi MVP và được
-người dùng phép xem. Kết quả phải nhận diện đến product.product.
-
-data chứa danh sách kết quả gồm:
-
-- product_id: số nguyên.
-- code: mã nội bộ, có thể trống.
-- name: tên hiển thị phân biệt được biến thể.
-- uom_id: số nguyên.
-- uom_name: chuỗi.
+Máy chủ tìm trong sản phẩm đang hoạt động mà người dùng được phép xem. Khi có nhiều lựa chọn, giao diện cần ID biến thể `product.product`, mã và tên để người dùng chọn. Không phụ thuộc vào thông tin đơn vị tính trong danh sách lựa chọn. Máy chủ kiểm tra lại đơn vị khi lập đề xuất.
 
 Không coi mã nội bộ là duy nhất.
 Không tự chọn khi còn nhiều kết quả phù hợp.
 Không có kết quả thì thông báo không tìm thấy sản phẩm được phép xem.
 
-Giới hạn độ dài truy vấn và số kết quả phải được cấu hình, ghi nhận khi
-triển khai; không trả danh sách không giới hạn cho AI.
+Khi số kết quả vượt giới hạn, công cụ yêu cầu thu hẹp truy vấn. Một kết quả duy nhất có thêm `uom_id` và `uom_name`. Nhiều kết quả phù hợp trả `needs_input` để người dùng chọn.
 
 ### 20.4. get_stock_summary
 
@@ -986,8 +976,7 @@ Nếu đề xuất đã thành công, sau khi kiểm tra quyền xem kết quả
 phiếu đã liên kết; không tạo phiếu khác hoặc áp dụng lại thao tác.
 
 Nếu đề xuất đã hủy hoặc hết hiệu lực, từ chối thực thi.
-Khi thay đổi sản phẩm, kho hoặc số lượng, đề xuất cũ bị hủy và máy chủ
-tạo đề xuất mới cần xác nhận lại.
+Khi đổi sản phẩm, kho hoặc số lượng, người duyệt cần hủy đề xuất cũ còn chờ rồi gửi lệnh mới. Mô hình có phương thức nội bộ `_sgs_replace_proposal`. Gửi một lệnh Chat mới không bảo đảm tự hủy đề xuất trước.
 
 Hủy chỉ áp dụng cho đề xuất đang chờ xác nhận.
 Đề xuất đã tạo phiếu thành công không được coi là hủy phiếu bằng việc
@@ -995,19 +984,14 @@ bấm nút hủy đề xuất.
 
 ### 20.7. Giao dịch và kết quả ghi
 
-Việc nhận quyền thực thi, tạo phiếu và liên kết kết quả phải có cơ chế
-chống thực hiện trùng khi nhiều yêu cầu đến đồng thời.
-
-Không dùng thao tác kiểm tra trạng thái đơn thuần rồi tạo phiếu như
-bằng chứng đã bảo đảm chống trùng. Cơ chế khóa/ràng buộc cụ thể vẫn cần
-được thiết kế và thử nghiệm theo mục 19.9.
+Khi xác nhận, `_perform_action` giữ khóa trên đề xuất, kiểm tra lại trạng thái và dùng điểm khôi phục khi tạo phiếu. `_sgs_transition` chỉ liên kết kết quả mới nếu phiếu và các dòng điều chuyển đều ở trạng thái nháp. Xem mục 19.9 và ba trường hợp POC-02.
 
 Kết quả thành công do máy chủ trả gồm:
 
 - proposal_id.
 - picking_id.
 - picking_name.
-- picking_state: draft.
+- picking_state bằng `draft` khi tạo mới. Khi tra cứu lại, máy chủ trả trạng thái hiện tại của phiếu.
 - Thông tin mở phiếu được máy chủ tạo và kiểm soát.
 
 Chỉ thông báo thành công khi giao dịch đã được hệ thống ghi nhận thành công.
@@ -1039,6 +1023,6 @@ Thông báo cho người dùng phải phù hợp ngữ cảnh và không chứa 
 - Nhóm thống nhất hợp đồng này và liên kết với SRS.
 - Chốt nhà cung cấp/model AI, giới hạn ngữ cảnh và thời gian chờ.
 - Chốt chính sách lưu/xóa hội thoại.
-- Chốt cơ chế khóa và ràng buộc chống thực hiện trùng.
-- Bổ sung ca kiểm thử cho hợp đồng khi triển khai.
+- Chạy lại POC-02 nếu thay đổi cơ chế khóa hoặc xử lý giao dịch.
+- Bổ sung ca kiểm thử tương ứng khi thay đổi hợp đồng.
 - Giữ nguyên trạng thái chưa chạy đối với mọi thử nghiệm chưa có bằng chứng.

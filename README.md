@@ -2,17 +2,17 @@
 
 > **Đề tài:** Xây dựng hệ thống quản lý chuỗi cung ứng (SCM) và kho vận thông minh cho doanh nghiệp bán lẻ / thương mại điện tử (mô hình Tổng kho Phân phối cho Siêu thị, Chuỗi bán lẻ & Kênh TMĐT).  
 > **Khóa học:** Chuyên đề Python — ITC × AntKing Group (2026)  
-> **Bản phát triển C.1 · 17/12/2026** — Đã chạy Dashboard và tra cứu theo mã/tên trong Odoo. Chat dùng dữ liệu thật của phiên đăng nhập. Chưa bật AI hoặc xác nhận điều chuyển trên giao diện.
+> **Bản tích hợp `staging` · `2cbbbe8` · 22/12/2026** — Bảng tồn kho, Chat, đề xuất và xác nhận tạo phiếu nháp đã kết nối trong addon `sgs`. Bản nhóm dùng dữ liệu Odoo và bộ hiểu lệnh mô phỏng.
 >
-> [Cách ghép tính năng và sơ đồ](docs/sgs-integration.md) · [Cây mã nguồn tại mục 17](docs/architecture.md) · [Kiểm thử tại mục 13](docs/tester.md)
+> [Dựng bản nhóm trên máy](docs/sgs-team.md) · [Học luồng nghiệp vụ và API](docs/sgs-integration.md) · [Kiến trúc và cây mã nguồn](docs/architecture.md) · [CI đã chạy](https://github.com/domanhquang2006-ops/SGS/actions/runs/50979489552)
 
 ---
 
 ## 1. Tổng quan dự án
 
-**SGS** là giải pháp quản lý chuỗi cung ứng và kho vận thông minh đóng gói dưới dạng custom addon (`odoo_addons/sgs`) cài đặt được trên **Odoo 19 Community** (Python 3.x + PostgreSQL), tích hợp **AI Chatbot** (Google Gemini API Free Tier làm chính, xAI Grok API dự phòng) phục vụ mô hình Tổng kho Phân phối B2B:
+**SGS** là giải pháp quản lý chuỗi cung ứng và kho vận thông minh đóng gói dưới dạng custom addon (`odoo_addons/sgs`) cài đặt được trên **Odoo 19 Community** (Python 3.x + PostgreSQL), tích hợp **AI Chatbot** (Gemini chính, Grok dự phòng khi được cấu hình) phục vụ mô hình Tổng kho Phân phối B2B:
 * **Phase 1 (MVP Lõi — `MVP-01..10`):** Chat tiếng Việt ngay trong Odoo Backend để tra cứu tồn kho (`find_products`, `get_stock_summary`) và đề xuất lập phiếu điều chuyển nội bộ nháp (`prepare_transfer_draft`) với cơ chế xác nhận người dùng, chống gửi trùng, kiểm soát quyền `env.user` và fallback lỗi AI.
-* **Phase 2 (Mở rộng SCM theo Đề tài):** Mở rộng đầy đủ 3 kho (`WH-CENTRAL`, `WH-HN`, `WH-HCM` + `Transit`), **Mua hàng (`Purchase`)**, **Phân phối đa kho (`Sales`)**, **Quét mã vạch tương thích Odoo Community (`Barcode`)**, **Định giá tồn kho (`FIFO` / `AVCO`)** và **Tái đặt hàng thông minh 2 tầng (`Reordering Rules`)**.
+* **Phase 2 dự kiến (Mở rộng SCM theo Đề tài):** Mở rộng đầy đủ 3 kho (`WH-CENTRAL`, `WH-HN`, `WH-HCM` + `Transit`), **Mua hàng (`Purchase`)**, **Phân phối đa kho (`Sales`)**, **Quét mã vạch tương thích Odoo Community (`Barcode`)**, **Định giá tồn kho (`FIFO` / `AVCO`)** và **Tái đặt hàng thông minh 2 tầng (`Reordering Rules`)**.
 
 ---
 
@@ -23,8 +23,8 @@
 | **ERP Platform** | Odoo 19 Community | Custom addon `sgs` (`LGPL-3` core `stock`, không dùng module trả phí Enterprise) |
 | **Backend Language** | Python 3.x | Giao tiếp DB hoàn toàn qua Odoo ORM trong ngữ cảnh `env.user` |
 | **Database** | PostgreSQL | Quản lý giao dịch ACID |
-| **Frontend UI** | Odoo Web Client (XML, QWeb, JavaScript/OWL) | Giao diện Chat + Confirmation Card & Custom Barcode Scanner |
-| **AI Provider** | Google Gemini API (chính, Free Tier) & xAI Grok API (dự phòng) | Đề xuất tối ưu chi phí sinh viên (báo cáo xác nhận Mentor theo Slide 7); hỗ trợ Tool Calling |
+| **Frontend UI** | Odoo Web Client (XML, QWeb, JavaScript/OWL) | Bảng tồn kho, Chat và thẻ xác nhận. Quét mã vạch thuộc kế hoạch mở rộng |
+| **AI Provider** | Gemini chính, Grok dự phòng tùy chọn | Bản nhóm và CI dùng mô phỏng, không cần khóa thật |
 
 ---
 
@@ -40,7 +40,7 @@ Nhóm **SGSiverTeam** phân công 5 mảng sở hữu chính theo hướng dẫn
 | 4 | **Quỳnh Vương Thanh Nhã** | `tnha4209@gmail.com` | `tnha4209-cmyk` | **Quality & Verification (Main)** | Business & Product, Test Automation | [tester.md](docs/tester.md) |
 | 5 | **Trần Vũ Giang Anh** | `teiusoa@gmail.com` |`teiusoa-web` | **Technical Research & AI/Odoo Co-Dev (Main)** | Business & Product, Quality & Verification | [odoo_research.md](docs/odoo_research.md), [ai_research.md](docs/ai_research.md), [feasibility_poc.md](docs/feasibility_poc.md) |
 
-> **Quy tắc Git (Slide 4 — D3):** Mọi thành viên phải có lịch sử commit rõ ràng trên repository chung; làm việc trên nhánh riêng (`docs/*`, `feat/*`, `fix/*`) và mở Pull Request để thành viên khác duyệt trước khi merge vào `main`.
+> **Quy trình Git của nhóm** — Mỗi thành viên tạo nhánh riêng từ `origin/staging`, ghi lịch sử commit rõ ràng rồi mở PR vào `staging`. Kiểm tra `sgs-ci` trên đúng bản ghép. Khi nghiệm thu xong mới mở PR `staging → main` để thành viên khác duyệt. Xem [các bước gửi mã](docs/sgs-team.md).
 
 ---
 
@@ -51,6 +51,11 @@ SGS/
 ├── README.md                              # Tổng quan, Document Owners & hướng dẫn môi trường
 ├── AGENTS.md                              # Quy tắc kỹ thuật & bảo mật cho AI coding agents / thành viên
 ├── .gitignore                             # Chặn .env, API keys, cache Python, filestore
+├── .github/workflows/ci.yml              # Kiểm thử PR và bản sau khi nhập staging
+├── scripts/poc03_ai_tool_calling.py       # Thử nhà cung cấp riêng, mặc định gọi trực tuyến
+├── scripts/ci/                            # Kiểm tra tệp, Odoo, đồng thời và Chrome
+├── docker-compose.yml                     # Odoo 19 và PostgreSQL 16
+├── docker-compose.team.yml                # Bản thử nhóm với AI mô phỏng
 ├── .env.example                           # Mẫu biến môi trường (DB, Odoo 19, GEMINI_API_KEY, GROK_API_KEY)
 ├── odoo_addons/sgs/                      # Addon Odoo, giao diện OWL và kiểm thử
 ├── report/
@@ -58,12 +63,13 @@ SGS/
 │   ├── D4.pdf
 │   └── Hệ thống SCM và Kho vận Thông minh trên Odoo & AI-1.pdf
 └── docs/
+    ├── sgs-team.md                        # Khởi động, nhánh cá nhân và cách gửi PR
     ├── sgs-integration.md                 # Dashboard, Chat, API, luồng nghiệp vụ và bàn giao
     ├── project_brief.md                   # Tóm tắt dự án & phạm vi
     ├── business_analysis.md               # Phân tích nghiệp vụ As-Is/To-Be, Actors, Rules & Swimlane
     ├── srs.md                             # Đặc tả yêu cầu phần mềm SRS (ánh xạ Phase 1 MVP & Phase 2 SCM)
     ├── architecture.md                    # Kiến trúc giải pháp, thiết kế AI & kiểm chứng source Odoo 19
-    ├── tester.md                          # Kế hoạch kiểm thử & đảm bảo chất lượng (TC-SGS-001..012)
+    ├── tester.md                          # Kế hoạch kiểm thử, TC-SGS-001..023 và các ca mở rộng
     ├── odoo_research.md                   # Nghiên cứu mở rộng Odoo 19 cho Phase 2 (Purchase/Sales/Barcode/FIFO-AVCO)
     ├── ai_research.md                     # Nghiên cứu Google Gemini & xAI Grok API, Prompt & Failure Modes
     ├── feasibility_poc.md                 # Kế hoạch & bằng chứng thử nghiệm POC trước Session 5
@@ -73,7 +79,7 @@ SGS/
 
 ## 5. Chạy trên máy phát triển với Docker Compose (SGS-13)
 
-Hướng dẫn này dùng gói `docker-compose.yml` của SGS-13 ở thư mục gốc. Kiểm tra tệp đã có trên nhánh đang dùng trước khi chạy. Mỗi thành viên có dữ liệu riêng. Chỉ trình duyệt trên máy đó truy cập được. C.1 cần `base`, `web`, `stock` theo [manifest](odoo_addons/sgs/__manifest__.py), chưa cần khóa AI.
+Chọn **một** cấu hình. [Bản nhóm](docs/sgs-team.md) dùng cả hai tệp Compose, cổng `18080` và DB thử `sgs_team_demo` để tập quy trình điều chuyển. Các bước dưới đây dùng riêng `docker-compose.yml`, cổng mặc định `8069` và DB `sgs_odoo19`. Cấu hình cơ sở mặc định tắt Chat API nhưng vẫn có tra cứu trực tiếp. Cả hai dùng [addon SGS](odoo_addons/sgs/__manifest__.py) với `base`, `web`, `stock` và chỉ mở web trên máy chạy Docker.
 
 ### 5.1. Chuẩn bị một lần
 
