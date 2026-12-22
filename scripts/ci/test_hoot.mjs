@@ -68,14 +68,15 @@ try {
         await sleep(500);
         if (Date.now() >= deadline) throw Error("No final HOOT result for @sgs");
         const { result } = await call("Runtime.evaluate", {
-            expression: "document.title + '\\n' + (document.body?.innerText || '')",
+            // HOOT mounts its report in an open shadow root (setup_hoot_ui.js).
+            expression: "document.querySelector('hoot-container')?.shadowRoot?.querySelector('main')?.innerText || ''",
             returnByValue: true,
         });
-        const text = result.value;
+        const text = result.value.replace(/\s+/g, " ");
         if (/\d+ tests? failed/i.test(text)) throw Error("HOOT reported failing tests");
         const completed = text.match(/(\d+)\s*\/\s*(\d+)\s+tests? completed/i);
         const passed = text.match(/(\d+)\s+tests? passed/i);
-        if (!completed || !passed || !text.includes("@sgs")) continue;
+        if (!completed || completed[1] !== completed[2] || !passed || !text.includes("@sgs")) continue;
         if ([completed[1], completed[2], passed[1]].some(n => Number(n) !== expected)) {
             throw Error("Incomplete HOOT run: " + passed[1] + " passed, expected " + expected);
         }
@@ -89,5 +90,10 @@ try {
         chrome.kill();
         await exit;
     }
-    rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+    // Chrome helpers may still be flushing the temporary profile after exit.
+    try {
+        rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch (error) {
+        console.warn("Temporary Chrome profile cleanup failed:", error.code);
+    }
 }
