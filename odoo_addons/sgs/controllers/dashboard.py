@@ -20,10 +20,11 @@ class SgsDashboard(http.Controller):
         data, error = None, None
         try:
             env.user._sgs_check_chat_access()
-            if extra:
+            identifiers = extra.get("include_identifiers", False)
+            if set(extra) - {"include_identifiers"} or type(identifiers) is not bool:
                 error = "INVALID_INPUT"
             else:
-                data = self._summary(env)
+                data = self._summary(env, identifiers)
         except AccessError:
             error = "ACCESS_DENIED"
         if error:
@@ -33,7 +34,7 @@ class SgsDashboard(http.Controller):
             "error_code": error, "message": "", "correlation_id": trace,
         }
 
-    def _summary(self, env):
+    def _summary(self, env, identifiers=False):
         user = env.user
         company = env.company.id
         warehouses = env["stock.warehouse"].search([
@@ -52,10 +53,12 @@ class SgsDashboard(http.Controller):
             for pid, amounts in warehouse_totals(env, warehouse.id, products).items():
                 stocks[pid][str(warehouse.id)] = amounts
         return {
-            "warehouses": [{"id": w.id, "name": w.name} for w in warehouses],
+            "warehouses": [{"id": w.id, "name": w.name, **({"code": w.code} if identifiers else {})}
+                           for w in warehouses],
             "products": [{
                 "id": p.id, "sku": p.default_code,
                 "name": p.with_context(display_default_code=False).display_name,
                 "stock": stocks[p.id],
+                **({"barcode": p.barcode or ""} if identifiers else {}),
             } for p in products],
         }

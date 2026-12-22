@@ -9,7 +9,7 @@
   </t>
   <t t-name="sgs.ProductSearch">
     <label class="query"><i class="fa fa-search" aria-hidden="true"/>
-      <input type="search" aria-label="Tìm sản phẩm" placeholder="Tìm mã hoặc tên sản phẩm"
+      <input type="search" aria-label="Tìm sản phẩm" placeholder="Tìm tên, SKU hoặc mã vạch"
              t-att-value="props.value" t-on-input="ev => props.onInput(ev.target.value)"/>
     </label>
   </t>

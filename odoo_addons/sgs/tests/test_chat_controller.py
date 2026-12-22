@@ -1,3 +1,6 @@
+import os
+from unittest.mock import patch
+
 from odoo import Command
 from odoo.tests.common import TransactionCase, new_test_user, tagged
 
@@ -520,3 +523,15 @@ class TestSgsChatControllerE2E(TransactionCase):
         res_status = ctrl.proposal_status(proposal_id=10, bypass_owner=True)
         self.assertEqual(res_status["status"], "error")
         self.assertEqual(res_status["error_code"], "INVALID_INPUT")
+
+    def test_stale_mode_never_reaches_orchestrator(self):
+        controller = SgsChatController()
+        for current, expected in (("live", "demo"), ("demo", "live"), ("live", None), ("off", "demo")):
+            with self.subTest(current=current, expected=expected), patch.dict(os.environ, SGS_AI_MODE=current), \
+                    patch.object(ChatOrchestrator, "__init__", return_value=None) as init:
+                result = controller.chat_send(
+                    message="Tồn SKU-STD-01 WHA", history=[{"role": "user", "content": "test"}],
+                    expected_mode=expected,
+                )
+                self.assertEqual(result["error_code"], "CHAT_MODE_CHANGED")
+                init.assert_not_called()
