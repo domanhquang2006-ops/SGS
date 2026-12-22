@@ -7,11 +7,22 @@ File này quy định tiêu chuẩn kỹ thuật, ranh giới kiến trúc và q
 ## 1. Ngữ cảnh & Tech Stack Bắt buộc
 * **Dự án:** **SGS** — Hệ thống Quản lý Chuỗi cung ứng (SCM) và Kho vận Thông minh trên nền tảng **Odoo 19 Community** tích hợp **AI Chatbot** (mô hình Tổng kho Phân phối cho Siêu thị, Chuỗi bán lẻ & Kênh TMĐT).
 * **Stack:** Python 3.x · Odoo 19 Community (custom addon `odoo_addons/sgs`, không phụ thuộc module Enterprise như `stock_barcode`) · PostgreSQL · OWL / XML / QWeb · Google Gemini API (chính, Free Tier) & xAI Grok API (dự phòng).
-* **Tài liệu nguồn (Single Source of Truth):**
-  * [README.md](README.md) · [project_brief.md](docs/project_brief.md)
-  * [business_analysis.md](docs/business_analysis.md) · [srs.md](docs/srs.md)
-  * [architecture.md](docs/architecture.md) · [tester.md](docs/tester.md)
-  * [odoo_research.md](docs/odoo_research.md) · [ai_research.md](docs/ai_research.md) · [feasibility_poc.md](docs/feasibility_poc.md) · [project_plan_backlog.md](docs/project_plan_backlog.md)
+* **Tài liệu phải đọc.** Không đọc tràn lan cả thư mục `docs/`.
+
+| Khi nào | File cần đọc |
+|---|---|
+| Mọi công việc | `AGENTS.md`, task Jira được giao, `docs/sgs-team.md` |
+| Làm hoặc sửa tính năng | `docs/srs.md` (đúng mã `FR-*`), `docs/sgs-integration.md` |
+| Sửa model, service, quyền, tool AI | `docs/architecture.md` mục 17, 19, 20 |
+| Quy tắc nghiệp vụ kho | `docs/business_analysis.md` mục 3 |
+| Dùng model/field Odoo mới | `docs/odoo_research.md`, `docs/feasibility_poc.md` |
+| Sửa Gemini, Grok, prompt | `docs/ai_research.md` |
+| Viết hoặc chạy test | `docs/tester.md` mục 11, 12, 13 |
+| Cài đặt, nâng cấp | `README.md` mục 5, `docs/sgs-team.md` |
+| Phạm vi, tiến độ | `docs/project_brief.md`, `docs/project_plan_backlog.md` |
+
+* Không tra mã Jira từ `docs/jira_backlog_sgs.csv` vì mã trong file lệch với Jira.
+* Tài liệu khác với code: ghi rõ điểm lệch trong issue, không tự đoán bên nào đúng.
 
 ---
 
@@ -37,7 +48,137 @@ File này quy định tiêu chuẩn kỹ thuật, ranh giới kiến trúc và q
 
 ---
 
-## 4. Quy ước Lập trình & Git Workflow
-* Tạo nhánh theo tính năng/tài liệu (`docs/...`, `feat/...`, `fix/...`) và mở Pull Request để nhóm review trước khi merge vào `main`.
-* Không ghi đè file tài liệu của vai trò khác khi chưa thống nhất; giữ nguyên mã tham chiếu (`MVP-*`, `FR-*`, `TC-SGS-*`) nhất quán giữa `srs.md`, `architecture.md` và `tester.md`.
+## 4. Cấu hình môi trường phải giữ nguyên
 
+Không tự nâng cấp, đổi hoặc xóa:
+* Image `odoo:19.0`, `postgres:16`.
+* `docker-compose.yml`, `docker-compose.team.yml`: cổng, volume, entrypoint, healthcheck.
+* Tên biến và giá trị mặc định trong `.env.example`, gồm `SGS_AI_MODE`.
+* `depends` và `version` trong `odoo_addons/sgs/__manifest__.py`.
+* `.github/workflows/`, `scripts/ci/` và quy tắc bảo vệ nhánh.
+
+Nếu thật sự cần đổi:
+1. Tạo issue `[Config] ...` ghi: giá trị hiện tại, giá trị mới, lý do, ảnh hưởng tới
+   máy thành viên, CI và dữ liệu, cách nâng cấp, cách quay lại.
+2. Báo cả nhóm và chờ thống nhất ngay trong issue.
+3. Sau đó mới tạo nhánh và PR. Không gộp vào PR tính năng.
+
+AI gặp lỗi môi trường phải báo nguyên nhân, không tự đổi cấu hình để chạy được.
+
+## 5. Quy trình công việc
+
+Task Jira → Dev tạo issue → Nhánh → PR (`Closes #số`) → Merge `staging`
+→ Issue QA test → Đạt hoặc báo lỗi → Báo nhóm → Người phụ trách đưa lên `main`
+
+### 5.1. Dev nhận task Jira và tạo issue
+Lúc mới nhận task thì chưa có issue. Dev bắt buộc tạo issue trước khi code:
+1. Đọc task Jira: mục tiêu, tiêu chí hoàn thành, phần phụ thuộc.
+2. Đọc tài liệu ở mục 1 và code hiện tại. Chưa rõ thì hỏi người giao task.
+3. Tìm trong GitHub Issues để tránh tạo trùng.
+4. Tạo issue `[SGS-<số>] <việc cần làm>`. Task lớn thì tách nhiều issue,
+   mỗi issue làm và kiểm tra được riêng.
+
+Issue phải có:
+* Link task Jira, mã `FR-*`, `TC-SGS-*` liên quan.
+* Vấn đề hoặc mục tiêu, phạm vi làm và không làm.
+* Tiêu chí nghiệm thu dạng `- [ ]`, mỗi dòng kiểm tra được.
+* Assignee là người làm. Với lỗi: thêm các bước tái hiện.
+
+Lỗi do tester báo đã có sub-issue thì dùng luôn sub-issue đó, không tạo thêm.
+
+### 5.2. Dev tạo nhánh và PR
+* Tách nhánh từ `origin/staging`, đặt tên `issue-<số>-<tên-ngắn>`. Không sửa trên nhánh chung.
+* PR vào `staging`, ghi `Closes #<số>`, thay đổi chính, cách thử và kết quả kiểm tra.
+* Chỉ merge vào `staging` khi `sgs-ci` đạt. Việc đưa lên `main` theo mục 5.7.
+* Không ghi đè tài liệu của vai trò khác khi chưa thống nhất. Giữ nhất quán mã
+  `MVP-*`, `FR-*`, `TC-SGS-*` giữa `srs.md`, `architecture.md`, `tester.md`.
+
+### 5.3. Dev tạo issue QA test sau khi merge
+Tiêu đề: `[QA Test] <tên tính năng>`. Assignee: tester. Nội dung bắt buộc:
+* Link issue, link PR và commit trên `staging` cần kiểm tra.
+* Tính năng dùng để làm gì, ai dùng, thay đổi gì so với trước.
+* Cách mở: màn hình, tài khoản và quyền, kho, dữ liệu mẫu.
+* Danh sách mục kiểm tra. Mỗi mục có điều kiện ban đầu, từng bước và kết quả
+  mong đợi. Có mã `TC-SGS-*` liên quan thì ghi kèm.
+* Đủ các nhóm: chạy đúng, nhập sai, sai quyền, trường hợp biên, chức năng cũ
+  bị ảnh hưởng. Nhóm nào không áp dụng thì ghi lý do.
+
+Mẫu một mục kiểm tra:
+- [ ] **QA-01 · Tra tồn đúng kho**
+  - Điều kiện: đăng nhập `sgs_demo_staff_a`, dữ liệu mẫu mới.
+  - Bước: 1. Mở SGS → Tổng quan. 2. Chọn WHA. 3. Tìm `SKU-STD-01`.
+  - Mong đợi: thực tế 20, đã giữ 5, chưa giữ 15.
+  - Thực tế / bằng chứng: (tester điền)
+
+### 5.4. Tester thực hiện QA test
+* Tự chạy lại từng mục trên đúng commit, kể cả mục không có lỗi. Không đánh giá
+  bằng cách đọc code hoặc tin lời dev.
+* Mỗi mục ghi kết quả thực tế và bằng chứng: ảnh, video, log hoặc mã phiếu.
+* Chỉ đánh dấu `[x]` khi mục đó Pass. Mục `Fail` hoặc `Blocked` để trống và ghi lý do.
+* Thiếu thông tin để kiểm tra: hỏi dev trong issue, không tự đoán.
+
+### 5.5. Khi tester phát hiện lỗi
+Trong issue QA test, chọn **Create sub-issue**. Mỗi lỗi một sub-issue, assignee là
+người làm tính năng. Nội dung bắt buộc:
+* Tiêu đề: `[Bug] <màn hình> - <hành vi sai> khi <điều kiện>`.
+* Mức độ: Critical, High, Medium hoặc Low.
+* Môi trường: commit, trình duyệt, tài khoản, kho, chế độ AI.
+* Điều kiện ban đầu và các bước tái hiện đánh số.
+* Kết quả mong đợi, kết quả thực tế và số lần gặp, ví dụ 3/3.
+* Bằng chứng và `correlation_id` nếu có.
+
+Không nhận báo cáo kiểu "không chạy được" mà thiếu bước tái hiện. Lỗi chỉ gặp
+thỉnh thoảng phải ghi rõ tỷ lệ và điều kiện từng lần.
+
+### 5.6. Sửa lỗi và test lại
+1. Dev tái hiện lỗi trước khi sửa. Không tái hiện được thì hỏi lại trong sub-issue.
+2. Dev sửa trên nhánh mới, PR ghi `Closes #<số sub-issue>`.
+3. Tester chạy lại mục bị lỗi và mục liên quan trên commit mới, ngay trong issue QA test cũ.
+4. Còn lỗi thì mở lại sub-issue. Đạt thì đánh dấu `[x]`.
+5. Chỉ đóng issue QA test khi mọi mục đã `[x]` và mọi sub-issue đã đóng.
+
+### 5.7. Đưa `staging` lên `main`
+`main` là bản ổn định. Thành viên và AI không tự mở PR vào `main`, không tự merge
+và không đẩy thẳng lên `main`.
+
+1. Người đề nghị báo vào nhóm: commit `staging`, danh sách tính năng và lỗi đã sửa,
+   link issue QA test, kết quả `sgs-ci`, thay đổi cấu hình hoặc dữ liệu, rủi ro còn lại.
+2. Nhóm thống nhất và chỉ định người phụ trách.
+3. Người phụ trách kiểm tra:
+   - [ ] Các issue QA test trong đợt này đã đóng.
+   - [ ] Không còn lỗi Critical hoặc High đang mở.
+   - [ ] `sgs-ci` đạt trên đúng commit sẽ đưa lên.
+   - [ ] Có cách quay lại nếu phát sinh sự cố.
+4. Chỉ người phụ trách mở PR `staging` → `main`. Cần ít nhất một thành viên khác
+   duyệt rồi người phụ trách mới merge.
+5. Merge xong, người phụ trách báo nhóm commit mới và kết quả kiểm tra lại.
+
+Lỗi khẩn cấp trên `main` cũng phải báo nhóm trước, không được bỏ qua bước này.
+
+## 6. Kiểm tra trước khi mở PR
+* Chạy từ thư mục gốc: `python scripts/ci/validate.py`.
+* Đổi Python, XML, JS hoặc quyền: chạy test liên quan, thêm test cho hành vi mới.
+* Bộ đầy đủ: `bash scripts/ci/test_odoo.sh <thư mục bản nền>` (cần Docker, Node, Chrome).
+* Ghi kết quả thật vào PR. Phần chưa chạy phải ghi "Chưa kiểm tra" kèm lý do.
+
+## 7. Hướng dẫn dùng AI
+Người dùng AI chịu trách nhiệm về kết quả. Khi giao việc cần đưa: nội dung task Jira
+nếu chưa có issue, hoặc số issue nếu đã tạo, kèm mục tiêu và phạm vi.
+
+AI phải:
+1. Chưa có issue: đọc nội dung Jira, tài liệu và code rồi soạn issue theo mục 5.1.
+   Dev kiểm tra và tạo issue xong mới bắt đầu code. Đã có issue: đọc issue,
+   tài liệu và code mới nhất trước khi đề xuất hoặc sửa.
+2. Chỉ làm trong phạm vi issue. Phát hiện vấn đề khác thì đề xuất issue mới.
+3. Chạy kiểm tra và báo kết quả thật. Phân biệt "đã xác minh" với "giả thuyết".
+4. Không ghi Pass cho mục chưa có người hoặc công cụ chạy thật.
+5. Không đưa khóa, mật khẩu, dữ liệu riêng vào prompt, issue, PR. Repo là công khai.
+
+Câu lệnh mẫu:
+* Tạo issue: "Đọc AGENTS.md. Đây là task Jira SGS-<số>: <dán nội dung>.
+  Đọc code liên quan và soạn issue đúng mục 5.1, chưa sửa code."
+* Bắt đầu code: "Đọc AGENTS.md và issue #<số> vừa tạo. Làm đúng phạm vi issue,
+  chạy kiểm tra ở mục 6 rồi báo kết quả."
+* Tạo issue QA test: "Đọc issue #<số> và PR #<số>. Soạn issue QA test đúng mục 5.3."
+* Tester: "Đọc issue QA test #<số>. Hướng dẫn chạy từng mục. Nếu có lỗi, soạn
+  sub-issue đúng mục 5.5 từ kết quả đã ghi nhận."
