@@ -38,7 +38,7 @@ Nhóm **SGSiverTeam** phân công 5 mảng sở hữu chính theo hướng dẫn
 | 2 | **Đỗ Mạnh Quang** | `domanhquang2006@gmail.com` | `domanhquang2006-ops` | **Architecture (Main)** | Business & Product, Quality & Verification | [architecture.md](docs/architecture.md), [AGENTS.md](AGENTS.md) |
 | 3 | **Lê Trí Kiệt** | `kiet.le205thll@gmail.com` | `kietle205thll-bot` | **Odoo Module, Deployment & Release (Main)** | Business & Product (SRS), Architecture | [business_analysis.md](docs/business_analysis.md), [srs.md](docs/srs.md), [README.md](README.md) |
 | 4 | **Quỳnh Vương Thanh Nhã** | `tnha4209@gmail.com` | `tnha4209-cmyk` | **Quality & Verification (Main)** | Business & Product, Test Automation | [tester.md](docs/tester.md) |
-| 5 | **Trần Vũ Giang Anh** | `teiusoa@gmail.com` | *(cập nhật khi push commit đầu tiên)* | **Technical Research & AI/Odoo Co-Dev (Main)** | Business & Product, Quality & Verification | [odoo_research.md](docs/odoo_research.md), [ai_research.md](docs/ai_research.md), [feasibility_poc.md](docs/feasibility_poc.md) |
+| 5 | **Trần Vũ Giang Anh** | `teiusoa@gmail.com` |`teiusoa-web` | **Technical Research & AI/Odoo Co-Dev (Main)** | Business & Product, Quality & Verification | [odoo_research.md](docs/odoo_research.md), [ai_research.md](docs/ai_research.md), [feasibility_poc.md](docs/feasibility_poc.md) |
 
 > **Quy tắc Git (Slide 4 — D3):** Mọi thành viên phải có lịch sử commit rõ ràng trên repository chung; làm việc trên nhánh riêng (`docs/*`, `feat/*`, `fix/*`) và mở Pull Request để thành viên khác duyệt trước khi merge vào `main`.
 

@@ -10,8 +10,14 @@
 * **01 · Question:** Một module tối giản `odoo_addons/sgs` có cài đặt sạch trên Odoo 19 Community và giới hạn nhân viên Kho A chỉ đọc được `on_hand_qty`, `reserved_qty`, `unreserved_qty` tại Kho A (bị chặn khi hỏi Kho B) bằng `request.env.user` (không `sudo()`) được không?
 * **02 · Hypothesis:** Thực hiện được bằng cách kết hợp bảng cấu hình kho được phép theo user trên `sgs` và truy vấn `_read_group()` trên `stock.quant` (`owner_id = False`, phạm vi cây `lot_stock_id`).
 * **03 · Experiment:** Dựng môi trường Odoo 19 Community thử nghiệm với 2 kho (`WH-A`, `WH-B`), 2 tài khoản (`sgs_qa_staff_a`, `sgs_qa_manager_a`), chạy test truy vấn ORM và đối chiếu tổng tồn.
-* **04 · Evidence:** C.1 cài mới và nâng cấp đạt 14/14 bài Python mỗi lượt. Tra cứu `SKU-B-01` trên Chrome trả số liệu tách theo hai kho được cấp. Xem [kết quả mục 13.1](tester.md).
-* **05 · Decision:** Có bằng chứng cài đặt và đọc tồn. Còn đối chiếu bộ tài khoản, dữ liệu một kho và các ca `TC-SGS-001`, `TC-SGS-002`, `TC-SGS-006` theo đúng kịch bản trước khi kết luận POC-01.
+* **04 · Evidence:**
+  * C.1 cài mới và nâng cấp đạt 14/14 bài Python mỗi lượt. Tra cứu `SKU-B-01` trên Chrome trả số liệu tách theo hai kho được cấp. Xem [kết quả mục 13.1](tester.md).
+  * Kiểm thử tự động trên Docker **Odoo 19.0 Community (`19.0-20261215`) + PostgreSQL 16** (nhánh `feature/sgs-16-provider-tests`, DB `sgs_test_sgs16`, ngày `2026-12-20`, nâng cấp `-u sgs --test-tags /sgs` đạt **0 failed, 0 error(s) / 79 tests**, `sgs: 97 tests, 11.90s, 8802 queries`):
+    * `TestSgsAuth` (**9/9**): xác minh `sgs_qa_staff_a`, `sgs_qa_staff_b`, `sgs_qa_manager` chặn chéo kho, chặn tự nâng quyền `allowed_warehouse_ids`, kiểm tra đổi công ty và thu hồi quyền.
+    * `TestSgsDashboard` (**5/5**): xác minh hợp đồng phản hồi 5 trường, lọc theo kho được phép, từ chối tham số thừa và trả rỗng khi thu hồi hết kho.
+    * `TestSgsTools` (**8/8**): xác minh `get_stock_summary` trả `0/0/0` ở kho được cấp (khi chưa có quant) và trả `ACCESS_DENIED` ở kho ngoài quyền, từ chối tool ngoài whitelist & thiếu nhóm chat.
+    * `TestSgsChatControllerE2E` (**14/14**) & `TestSgsMvpBaseData` (**3/3**): bao phủ `TC-SGS-006`, `TC-SGS-014`, `TC-SGS-017`, `TC-SGS-022`, `TC-SGS-023` (chặn đọc chéo kho và cách ly tồn giữa 2 kho MVP).
+* **05 · Decision:** Đã xác minh cài đặt sạch, phân quyền theo kho và chặn đọc chéo kho trên Odoo 19.0 bằng ORM `env.user` qua kiểm thử tự động; còn đối chiếu smoke UI/tài khoản QA cùng Tester theo kế hoạch `TC-SGS-001`, `TC-SGS-002`.
 
 ---
 
@@ -28,8 +34,16 @@
 * **01 · Question:** Google Gemini (`gemini-2.5-flash` Free Tier) và xAI Grok có nhận diện đúng ý định tiếng Việt để gọi `find_products`, `get_stock_summary`, `prepare_transfer_draft`, hỏi lại khi trùng SKU và giữ nguyên cơ chế fallback khi timeout/lỗi cấu trúc JSON không?
 * **02 · Hypothesis:** Gemini trả đúng `function_call` với Tool Schema mô tả rõ ràng; Grok tương thích khi chuyển qua AI Adapter.
 * **03 · Experiment:** Chạy bộ test 5 câu hỏi mẫu (1 sản phẩm rõ, 1 từ khóa trùng `SKU-DUP`, 1 yêu cầu chuyển kho, 1 câu thiếu quyền, 1 ca ngắt mạng/key sai) đo latency và kiểm tra fallback.
-* **04 · Evidence:** *Chưa thực thi — Chạy bằng API Key cá nhân qua `.env` (không commit key) trước Session 6.*
-* **05 · Decision:** *Đang chờ bằng chứng thực tế.*
+* **04 · Evidence:**
+  * *Kiểm thử tự động trên Docker Odoo 19.0 Community (`19.0-20261215`) + PostgreSQL 16 (nhánh `feature/sgs-16-provider-tests`, DB `sgs_test_sgs16`, ngày `2026-12-20`):*
+    * Cài mới `-i sgs --test-tags /sgs`: **0 failed, 0 error(s) / 76 tests** (`sgs: 94 tests, 8.74s, 8787 queries`).
+    * Nâng cấp `-u sgs --test-tags /sgs` sau khi hoàn thiện `services/prompts.py`, `services/providers/` và test hợp đồng mục 20 `architecture.md`: **0 failed, 0 error(s) / 79 tests** (`sgs: 97 tests, 11.90s, 8802 queries`; trong đó `TestAIProviders`: **21/21**, `TestAIAdapter`: **6/6**, `TestSgsTools`: **8/8**).
+    * Đã xác minh: timeout cứng `25s`, tự động fallback Gemini → Grok khi `402` / `429` / timeout / socket `ReadTimeoutError` / HTTP `5xx` / JSON hỏng / payload lệch schema / reply rỗng, fail-closed với `302`/`403`, cả 2 provider lỗi trả `AI_UNAVAILABLE` an toàn, whitelist server-side chỉ 3 tool (`find_products`, `get_stock_summary`, `prepare_transfer_draft`), và log kèm `correlation_id` đã che cả `AIza...`, `AQ...`, `xai-...` (`TC-SGS-009`, `TC-SGS-012`).
+  * *Thực nghiệm HTTPS thật qua `scripts/poc03_ai_tool_calling.py --mode live` (ngày `2026-12-20`, `--mode mock` đạt **10/10**):*
+    * **Gemini (`generativelanguage.googleapis.com`, `gemini-2.5-flash`):** kết nối HTTPS và xác thực khóa thành công (`202–272 ms`), trả **HTTP `402`** (*prepayment credits depleted*); `AIAdapter` xử lý fail-closed `AI_UNAVAILABLE`, ghi log `reason=payment_required_402`, không rò rỉ khóa. (Endpoint Vertex Express trả `HTTP 403` do `aiplatform.googleapis.com` chưa bật.)
+    * **Grok (`https://api.x.ai/v1/responses`, `grok-3-mini`):** kết nối HTTPS và xác thực khóa thành công (`367–426 ms`), trả **HTTP `403 permission-denied`** (*team chưa có credit/license*); `AIAdapter` fail-closed `AI_UNAVAILABLE`, không rò rỉ khóa.
+    * **Fallback (`POC-03-C5a`, `C5b`):** giả lập Gemini `429` tự chuyển gọi thật sang Grok (`378 ms`, fail-closed khi Grok trả `403`); cả hai timeout trả `AI_UNAVAILABLE` (`4 ms`, **PASS**). Tổng hợp lượt live khi tài khoản hết credit: `1/10 PASS`, `p50 = 319 ms`, `max = 426 ms` (chưa đo được tỉ lệ gọi đúng tool `200 OK`).
+* **05 · Decision:** Đạt 100% kiểm thử tự động trên Odoo 19 và xác minh kết nối/xác thực/fail-closed HTTPS thật với cả hai provider. **Còn bị chặn đo độ chính xác & latency Tool Calling `200 OK`** do tài khoản Gemini hết credit (`HTTP 402`) và team Grok chưa có credit (`HTTP 403`); cần dùng key AI Studio Free Tier / tài khoản còn hạn mức và chạy lại `py scripts/poc03_ai_tool_calling.py --mode live` để chốt chỉ số cuối cùng.
 
 ---
 
