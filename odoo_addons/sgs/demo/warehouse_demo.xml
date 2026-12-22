@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="warehouse_wh_a" model="stock.warehouse">
+            <field name="name">WH-A</field>
+            <field name="code">WHA</field>
+        </record>
+
+        <record id="warehouse_wh_b" model="stock.warehouse">
+            <field name="name">WH-B</field>
+            <field name="code">WHB</field>
+        </record>
+
+        <record id="partner_sgs_external_owner" model="res.partner">
+            <field name="name">SGS External Consignment Owner</field>
+        </record>
+
+        <record id="user_sgs_demo_staff_a" model="res.users">
+            <field name="name">SGS Demo Staff A</field>
+            <field name="login">sgs_demo_staff_a</field>
+            <field name="email">sgs_demo_staff_a@example.com</field>
+            <field name="group_ids" eval="[(4, ref('base.group_user')), (4, ref('stock.group_stock_user')), (4, ref('sgs.group_sgs_chat_user'))]"/>
+        </record>
+
+        <record id="user_sgs_demo_staff_b" model="res.users">
+            <field name="name">SGS Demo Staff B</field>
+            <field name="login">sgs_demo_staff_b</field>
+            <field name="email">sgs_demo_staff_b@example.com</field>
+            <field name="group_ids" eval="[(4, ref('base.group_user')), (4, ref('stock.group_stock_user')), (4, ref('sgs.group_sgs_chat_user'))]"/>
+        </record>
+
+        <record id="user_sgs_demo_manager_a" model="res.users">
+            <field name="name">SGS Demo Manager A</field>
+            <field name="login">sgs_demo_manager_a</field>
+            <field name="email">sgs_demo_manager_a@example.com</field>
+            <field name="group_ids" eval="[(4, ref('base.group_user')), (4, ref('stock.group_stock_user')), (4, ref('sgs.group_sgs_transfer_approver'))]"/>
+        </record>
+    </data>
+</odoo>
