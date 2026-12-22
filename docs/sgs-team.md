@@ -1,4 +1,4 @@
-# SGS-16 · Bản tích hợp cho 5 thành viên
+# SGS · Bản tích hợp cho 5 thành viên
 
 ## Mục đích
 
@@ -13,7 +13,7 @@ trong một thư mục cha còn trống tên `SGS-team`. Nếu đã có bản sa
 giữ nguyên thư mục cũ. Lệnh dưới đây lấy cả phần SGS-16 và cấu hình nhóm dù chưa vào `main`.
 
 ```powershell
-git clone --branch feature/sgs-team-integration https://github.com/domanhquang2006-ops/SGS.git SGS-team
+git clone --branch staging https://github.com/domanhquang2006-ops/SGS.git SGS-team
 Set-Location SGS-team
 git status -sb
 git rev-parse --short HEAD
@@ -27,13 +27,18 @@ Kiểm tra `git status --short` trống trước khi chuyển nhánh. Dừng n�
 ```powershell
 git status --short
 git fetch origin
-git switch feature/sgs-team-integration
-git pull --ff-only origin feature/sgs-team-integration
+git switch staging
+git pull --ff-only origin staging
 git rev-parse --short HEAD
 ```
 
 Đối chiếu mã commit giữa 5 máy trước buổi thử. Nếu Git báo không thể cập nhật thẳng
 (`fast-forward`), giữ nguyên lịch sử và trao đổi với người phụ trách tích hợp.
+
+`staging` là nhánh Git tích hợp. Mỗi máy dùng riêng DB và kho tệp. Việc GitHub nhập PR
+không tự cập nhật container trên máy. Khi đổi thư mục clone, kiểm tra lại đường dẫn
+đang gắn vào `/mnt/extra-addons` trước khi nâng cấp. Không chạy hai dự án cùng tên
+`sgs-team` trên một Docker Engine nếu cần hai bộ dữ liệu độc lập.
 
 ## Khởi động trên Windows
 
@@ -66,6 +71,10 @@ docker compose @team ps
 5. Mở SGS → Tổng quan. Mở Trợ lý SGS và chọn “Chuyển sang mô phỏng” trước tin nhắn đầu tiên.
    Lệnh mô phỏng dùng mã kho WHA và WHB. Tiêu đề “Mô phỏng · Dữ liệu Odoo” cho biết lệnh chạy trong Odoo, không gửi tới nhà cung cấp AI. Kết quả tra cứu có nhãn [Demo].
 
+Hai mẫu câu ở bảng dưới dùng mã liền, mỗi phần cách nhau một dấu cách. Với số thập phân, bộ mô phỏng nhận dấu chấm hoặc dấu phẩy, sau đó Odoo kiểm tra độ chính xác theo đơn vị. Câu khác mẫu sẽ nhận hướng dẫn cú pháp. Thử trên DB riêng vì nút xác nhận tạo dữ liệu thật trong DB này.
+
+Không chạy `scripts/poc03_ai_tool_calling.py` để dựng bản nhóm. Đây là phép thử riêng có chế độ mặc định `live`, có thể gửi yêu cầu ra ngoài. Bản Compose nhóm diễn giải lệnh bằng [demo.py](../odoo_addons/sgs/services/ai/demo.py).
+
 | Người thử | Thao tác | Kết quả mong đợi trên dữ liệu mới |
 |---|---|---|
 | Kiệt | Khởi động rồi mở Dashboard | Web và DB khỏe, chọn được kho theo quyền |
@@ -81,7 +90,7 @@ cho giao diện. Thay tên bằng tên phù hợp với công việc, mỗi ngư
 
 ```powershell
 git fetch origin
-git switch --no-track -c feature/sgs-20-chat-ui origin/feature/sgs-team-integration
+git switch --no-track -c feature/sgs-20-chat-ui origin/staging
 ```
 
 | Thành viên | Nhánh ví dụ | Phạm vi chính trong `odoo_addons/sgs/` |
@@ -89,7 +98,7 @@ git switch --no-track -c feature/sgs-20-chat-ui origin/feature/sgs-team-integrat
 | Quang | `feature/sgs-18-transfer-checks` | `models/transfer_proposal.py`, `services/transfer_service.py`, quyền kho và tích hợp |
 | Kiệt | `feature/sgs-20-chat-ui` | `static/src/chat/`, `static/src/dashboard/`, thành phần OWL |
 | Khánh | `feature/sgs-21-chat-routes` | `controllers/`, dữ liệu mẫu và kiểm tra đầu vào API |
-| Giang Anh | `feature/sgs-16-provider-tests` | `services/ai/`, `services/ai_adapter.py`, kiểm thử nhà cung cấp giả lập |
+| Giang Anh | `feature/sgs-16-provider-errors` | `services/ai/`, `services/ai_adapter.py`, kiểm thử nhà cung cấp giả lập |
 | Nhã | `feature/sgs-22-qa` | `tests/`, `static/tests/`, kiểm thử hồi quy theo quyền |
 
 ### Kết nối một tính năng
@@ -123,23 +132,47 @@ git commit -m "feat(sgs): improve chat panel layout (SGS-20)"
 git push -u origin HEAD
 ```
 
-Trên GitHub chọn **New pull request**, đặt **base** là `feature/sgs-team-integration`,
+Trên GitHub chọn **New pull request**, đặt **base** là `staging`,
 **compare** là nhánh cá nhân và chọn **Create draft pull request**. Ghi rõ thay đổi, cách thử
-và kết quả. Không đẩy trực tiếp vào nhánh chung hoặc tự gộp PR. Quy trình này áp dụng
-khi nhánh tích hợp còn là nhánh đích của nhóm.
+và kết quả. Khi đủ điều kiện, chuyển từ **Draft** sang **Ready for review** để sẵn sàng duyệt. Không đẩy trực tiếp vào nhánh chung. Quy trình này áp dụng
+cho cả thay đổi mã, tài liệu và kiểm thử.
+
+## Khi nào được ghép mã?
+
+Ngày 22/12/2026, `staging` là nhánh mặc định. Cả hai nhánh yêu cầu PR cập nhật với nhánh đích và `sgs-ci` từ GitHub Actions đạt. Các quy tắc áp dụng cả quản trị viên, cấm ép đẩy và xóa nhánh. Trên `staging`, người có quyền ghi có thể nhập PR khi đủ điều kiện mà không bắt buộc một người duyệt. Trên `main`, mã mới làm mất hiệu lực lần duyệt trước.
+
+```mermaid
+flowchart LR
+    S[origin/staging] --> F[Nhánh cá nhân]
+    F --> P[PR vào staging]
+    P --> T{sgs-ci đạt?}
+    T -->|Chưa| F
+    T -->|Có| M[Nhóm kiểm tra và nhập staging]
+    M --> V[CI sau merge và nghiệm thu]
+    V --> R[PR phát hành vào main]
+    R --> A[CI trên bản cập nhật và thành viên khác duyệt]
+    A --> G[main]
+```
+
+1. Trước khi nhập PR, kiểm tra đúng nhánh đích và phần **Files changed**. Nếu có xung đột, giữ đủ đăng ký tính năng và bài kiểm thử của cả hai phía. Đẩy lại nhánh cá nhân, chờ kết quả trên phiên bản mới.
+2. Mở **Checks → sgs-ci**. Đọc số bài cài mới, bản nền, nâng cấp, nâng cấp lại, ba dòng `POC-02` và dòng `HOOT @sgs`. Không coi lượt bị bỏ qua hoặc kết quả CodeRabbit là bằng chứng CI đã đạt.
+3. Sau khi nhập vào `staging`, kiểm tra lượt chạy theo sự kiện `push`, cập nhật bản thử và ghi kết quả theo vai trò. Chỉ đưa phiên bản đã nghiệm thu vào PR phát hành. Trên `main` cần ít nhất một người duyệt, nhánh cập nhật và `sgs-ci` đạt. Khi đẩy mã mới, kiểm tra lại yêu cầu duyệt.
+4. Nếu cần hoàn tác, xác định commit tốt gần nhất, chuẩn bị PR hoàn tác và thử lại trên DB riêng. Với thay đổi dữ liệu, dừng ghi rồi kiểm tra khôi phục đồng bộ mã, PostgreSQL và kho tệp trước khi cho phép sử dụng.
 
 ## Cập nhật và dừng
 
 Chỉ chạy nâng cấp sau khi đã có DB thử và sao lưu dữ liệu cần giữ. Đặt lại biến `$team`
-và `$env:ODOO_PORT` nếu mở cửa sổ mới.
+và `$env:ODOO_PORT` nếu mở cửa sổ mới. Lưu bản sao PostgreSQL và filestore cùng thời điểm khi web đã dừng. Nếu lệnh nâng cấp thất bại, giữ web dừng và xem nhật ký trước khi quyết định khôi phục.
 
 ```powershell
 docker compose @team stop web
+if ($LASTEXITCODE) { throw "Chưa dừng được Odoo" }
+# Xác nhận đã có bản sao dữ liệu và kho tệp trước khi chạy lệnh tiếp.
 docker compose @team run --rm web odoo -d sgs_team_demo -u sgs --stop-after-init --no-http
+if ($LASTEXITCODE) { throw "Nâng cấp thất bại. Giữ web dừng." }
 docker compose @team up -d --wait web
-# Chỉ chạy khi kết thúc buổi thử
-docker compose @team stop
+docker compose @team ps
 ```
 
-Lệnh cuối dùng khi kết thúc buổi thử. Giữ cả hai volume. Ghi nhận phiên bản mã, hệ điều hành,
+Kết thúc buổi thử bằng `docker compose @team stop`. Giữ cả hai volume. Ghi nhận phiên bản mã, hệ điều hành,
 kết quả từng bước và lỗi đã che dữ liệu nhạy cảm. Không mở cổng PostgreSQL, không chia sẻ mật khẩu.

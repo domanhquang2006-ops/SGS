@@ -1,126 +1,110 @@
-# SGS · Từ Dashboard đến nghiệp vụ kho
+# SGS từ câu hỏi tồn kho đến phiếu điều chuyển nháp
 
-**Mốc C.1 · 17/12/2026 · Odoo 19 Community**
-[Chạy trên máy](../README.md) · [Cây thư mục và quyền](architecture.md) · [Quy trình](business_analysis.md) · [Kiểm thử](tester.md)
+Bản đọc mã `staging` tại `2cbbbe8` ngày 22/12/2026. [Dựng bản nhóm](sgs-team.md) trước khi thử. [Cây thư mục](architecture.md) nằm ở mục 17. Các đường dẫn mã bên dưới tính từ [odoo_addons/sgs](../odoo_addons/sgs).
 
-## 1. Phần nào đã chạy được?
+## 1. Thử một ca làm việc
 
-| Người sử dụng | Đã chạy trên bản C.1 | Còn chờ tích hợp |
-| --- | --- | --- |
-| Nhân viên kho | Xem tổng, lọc kho, mở chi tiết và hỏi bằng mã hoặc tên | Hiểu câu hỏi tự nhiên và hỏi lại qua AI |
-| Người duyệt | Tra cứu theo phạm vi được cấp | Xem đề xuất thật, xác nhận, hủy và mở phiếu |
-| Quản trị | Gán nhóm SGS và kho trên người dùng nội bộ | Xác minh môi trường phát triển trên cả 5 máy |
+1. **Nhân viên A kiểm tồn.** Đăng nhập `sgs_demo_staff_a` rồi mở Tổng quan. Chọn kho WHA và tìm `SKU-STD-01`. Trên dữ liệu mẫu mới, tồn thực tế là 12 + 8 = 20. Đã giữ 3 + 2 = 5 cho nhu cầu khác. Còn 15 chưa giữ. Hỏi WHB bằng tài khoản này để kiểm tra việc từ chối truy cập.
+2. **Quản lý cân đối hai kho.** Dùng `sgs_demo_manager_a` có cả WHA và WHB. Ở Trợ lý SGS, chọn **Chuyển sang mô phỏng** rồi gửi `Tồn SKU-STD-01 WHA`. So sánh kết quả với cùng sản phẩm và cùng kho trên bảng. Chế độ này diễn giải mẫu câu bằng mã Python, còn dữ liệu được đọc trực tiếp từ Odoo.
+3. **Soạn lệnh.** Gửi `Chuyển SKU-STD-01 3 WHA WHB`. Nút soạn lệnh chỉ điền ô Chat. Khi gửi, máy chủ kiểm tra sản phẩm, số lượng, hai kho và lập đề xuất có hạn 10 phút. Nếu có nhiều kết quả, chọn đúng biến thể theo ID rồi tiếp tục. Kiểm tra lại thẻ trước khi bấm.
+4. **Quyết định.** Hủy sẽ kết thúc đề xuất. Xác nhận hợp lệ sẽ tạo một phiếu điều chuyển nháp. Mở phiếu, kiểm tra kho nguồn, đích, sản phẩm và số lượng yêu cầu 3. Tồn chưa giữ vẫn là 15 nếu không có giao dịch khác. Quy trình chuẩn của Odoo xử lý giữ hàng và giao nhận về sau.
+5. **Khi mất kết nối.** Ghi lại số đề xuất, dùng chức năng tra cứu theo số để kiểm tra kết quả trước khi thử lại. Lịch sử Chat mất khi tải lại trang. Bản ghi đề xuất vẫn nằm trong PostgreSQL.
 
-**Cách đọc sơ đồ.** Mũi tên liền là đường gọi trong C.1. Nét đứt trong sơ đồ này là phần chờ ghép. Cả nhóm phát triển trong một addon `sgs`. Dịch vụ `sgs` chạy trong trình duyệt, còn Odoo chịu trách nhiệm kiểm tra quyền và dữ liệu.
+## 2. Các tầng trong một addon
 
-```mermaid
-flowchart TD
-    D[Dashboard] --> S[SGS Service]
-    C[ChatPanel] --> H[Phiên chat trong bộ nhớ]
-    H --> S
-    S --> A[API Client]
-    A --> R[Feature Registry và hợp đồng]
-    A --> O[Odoo · đọc tồn]
-    O --> P[(PostgreSQL)]
-    A -.-> T[Chat và đề xuất · chờ ghép]
-    T -.-> P
-```
-
-Mã nguồn theo thứ tự đọc — [khai báo tài nguyên](../odoo_addons/sgs/__manifest__.py) → [hành động Odoo](../odoo_addons/sgs/views/dashboard.xml) → [Dashboard](../odoo_addons/sgs/static/src/dashboard/dashboard.js) → [phiên chat](../odoo_addons/sgs/static/src/chat/chat_session.js) → [dịch vụ](../odoo_addons/sgs/static/src/core/sgs_service.js) → [máy chủ](../odoo_addons/sgs/controllers/dashboard.py).
-
-## 2. Cấu trúc giao diện OWL
+`__manifest__.py` khai báo phụ thuộc `base`, `web`, `stock`. Odoo nạp mã Python, dữ liệu XML, quyền và tài nguyên trình duyệt. Hai dịch vụ Docker là Odoo và PostgreSQL. Dịch vụ `sgs` chạy trong trình duyệt, các dịch vụ Python chạy bên trong Odoo.
 
 ```mermaid
 flowchart TD
-    A["SGS → Tổng quan · sgs.dashboard"] --> D["Dashboard · bộ lọc và chatOpen"]
-    D --> W[WarehousePicker]
-    D --> L[ViewState]
-    D --> P[ProductSearch]
-    D --> B[Chỉ số, biểu đồ và bảng]
-    D --> C[ChatPanel khi mở]
-    C --> H[sgs.chat_session]
+    A["OWL · Tổng quan, bộ lọc, Trợ lý SGS"] --> B["sgs.call · đối chiếu hợp đồng và tên tính năng"]
+    B --> C["api_client · RPC theo phiên Odoo"]
+    C --> D["Dashboard"]
+    C --> E["Chat và đề xuất"]
+    D --> I["Đọc tồn theo người dùng"]
+    E -->|Gửi câu hỏi| O["Điều phối Chat"]
+    O <--> P["Mô phỏng hoặc Gemini và Grok"]
+    O --> T["Danh sách công cụ theo vai trò"]
+    T --> I
+    T -->|Chuẩn bị| X["Dịch vụ điều chuyển"]
+    E -->|Xác nhận, hủy, tra cứu| R["Đề xuất thuộc người dùng"]
+    X --> R
+    R -->|Xác nhận hợp lệ| K["Phiếu nháp và dòng yêu cầu"]
+    I --> M["ORM Odoo"]
+    K --> M
+    R --> M
+    M --> DB[(PostgreSQL)]
 ```
 
-| Vùng | Dashboard | Trợ lý bên phải |
+- **Giao diện.** `views/dashboard.xml` mở hành động `sgs.dashboard`. Trong `static/src/`, `dashboard/` kết hợp thanh điều hướng, bảng tồn, chi tiết, cảnh báo và báo cáo. `components/controls.*` dùng chung bộ chọn kho, ô tìm sản phẩm và trạng thái tải. Các mục giai đoạn 2 là kế hoạch mở rộng.
+- **Phiên hội thoại.** `chat/chat_panel.js` quản lý tương tác. `chat/chat_session.js` giữ tối đa 40 mục trong bộ nhớ và giới hạn lịch sử gửi đi ở 10 tin gần nhất. Khi phạm vi người dùng hoặc công ty thay đổi, kiểm tra lại phiên. Chế độ tra cứu trực tiếp chỉ lấy dữ liệu cho phép rồi tìm trên trình duyệt.
+- **Điểm gọi chung.** `core/feature_registry.js` đăng ký khóa tính năng, `core/contracts.js` kiểm tra dữ liệu hai chiều. `core/sgs_service.js` điều phối yêu cầu và khóa thao tác trùng. `core/api_client.js` gửi RPC. Khi thêm giao diện, gọi `sgs.call(key, payload)` để dùng lại hợp đồng.
+- **Phía máy chủ.** `models/ir_http.py` cung cấp cờ khả dụng Chat, mô phỏng và quyền điều chuyển. Đường dẫn máy chủ vẫn kiểm tra quyền từ phiên đăng nhập. Dữ liệu do trình duyệt hoặc mô hình AI gửi đều cần được xác thực lại.
+
+## 3. Hợp đồng giữa trình duyệt và Odoo
+
+| Khóa tính năng | Đường dẫn POST | Dữ liệu và tác dụng |
 | --- | --- | --- |
-| Đầu | Chọn kho, làm mới, mở Trợ lý | Trạng thái kết nối và thu gọn |
-| Thân | Số mã, tồn, đã giữ, chưa giữ. Top 5 theo tồn dương và phân bố theo số chưa giữ | Lối tắt khi trống, hội thoại và thông báo đang tải hoặc lỗi |
-| Cuối | Tìm mã/tên, lọc trạng thái, chọn tên để xem chi tiết từng kho | Soạn tin, gửi, xóa hội thoại |
+| `dashboard.summary` | `/sgs/home/summary` | `{}` hoặc `include_identifiers=true` để lấy thêm mã kho và mã vạch |
+| `chat.send` | `/sgs/chat/send` | Câu hỏi `message`, lịch sử `history` và `expected_mode` để kiểm tra chế độ |
+| `transfer.confirm` | `/sgs/proposal/confirm` | Chỉ `proposal_id`. Kiểm tra lại và tạo phiếu nháp nếu hợp lệ |
+| `transfer.cancel` | `/sgs/proposal/cancel` | Chỉ `proposal_id`. Hủy đề xuất còn chờ |
+| `transfer.status` | `/sgs/proposal/status` | Chỉ `proposal_id`. Đọc trạng thái và liên kết phiếu nếu có |
 
-- Mở từ `/odoo/sgs-home`. [Template](../odoo_addons/sgs/static/src/dashboard/dashboard.xml) giữ bảng bên trái. [SCSS](../odoo_addons/sgs/static/src/chat/chat_panel.scss) đặt chiều rộng chat từ 400 đến 440 px. Từ 960 px trở xuống, chat chiếm vùng nội dung khi mở. Thu gọn để trở lại bảng.
-- Chọn kho đổi cả chỉ số và dòng chi tiết. Tìm kiếm và lọc trạng thái chỉ đổi danh sách. **Chat đọc lại tất cả kho được phép**. Số liệu có thể khác bảng nếu đang lọc một kho hoặc bảng chưa làm mới.
-- Enter gửi, Shift+Enter xuống dòng, Escape thu gọn. Đang ghép dấu thì không gửi. Trong lúc chờ, khóa gửi. Nút tìm sản phẩm điền sẵn `SKU-` để nhập tiếp.
-- `sgs.chat_session` giữ tối đa 40 tin trong bộ nhớ của ứng dụng đang mở. Thu gọn vẫn giữ lịch sử. Tải lại trang hoặc xóa hội thoại sẽ mất lịch sử. Khi mở, gửi và nhận, kiểm tra người dùng và danh sách công ty. Nếu phạm vi thay đổi, xóa phiên và bỏ phản hồi cũ. `ACCESS_DENIED` cũng xóa phiên.
+`controllers/dashboard.py` phục vụ dòng đầu. `controllers/chat_controller.py` phục vụ bốn dòng sau. Khi máy chủ cũ từ chối tham số bổ sung bằng `INVALID_INPUT`, bảng có thể thử lại truy vấn đọc với `{}`. Không tự phát lại lệnh ghi. Nếu chế độ trên máy chủ đã đổi, `CHAT_MODE_CHANGED` ngăn gửi câu hỏi theo chế độ ngoài ý muốn.
 
-## 3. Tra cứu thật trong C.1
+**Cách tính tồn.** `services/inventory_service.py` dùng `_read_group` trên `stock.quant` theo sản phẩm và vị trí nội bộ đang hoạt động dưới `lot_stock_id` của kho, bao gồm chính vị trí gốc. Loại hàng có chủ sở hữu riêng. Trong mẫu, 25 đơn vị ở vị trí ngoài phạm vi và 7 đơn vị ký gửi không tham gia phép tính WHA. Từ chối nếu quyền đọc không đủ. Chỉ coi lượng trống là 0 sau khi kiểm tra quyền. Giữ nguyên hiệu số âm để người dùng thấy thiếu hụt.
+
+**Vì sao hai kết quả có thể khác?** Bảng lọc sản phẩm lưu kho đang hoạt động, mã bắt đầu bằng `SKU-`, đơn vị cái và không theo dõi lô. Ô tìm trực tiếp ưu tiên mã chính xác, sau đó tìm gần đúng theo mã hoặc tên. Công cụ Chat có thể tìm sản phẩm hợp lệ ngoài bộ lọc của bảng. So sánh bằng cùng ID sản phẩm, kho, công ty và thời điểm.
+
+## 4. Giới hạn quyền và công cụ AI
+
+- `models/res_users.py` và `security/sgs_groups.xml` kiểm tra người dùng nội bộ, nhóm Chat User và danh sách `allowed_warehouse_ids` trong công ty phù hợp. Quyền truy cập dữ liệu kho gốc của Odoo vẫn có hiệu lực. Nhóm quản lý quyền `base.group_erp_manager` mới được chỉnh danh sách kho qua tài khoản thông thường.
+- Draft Transfer Approver kế thừa Chat User. Người duyệt cần quyền cả hai kho. `security/ir.model.access.csv` và `security/transfer_rules.xml` giới hạn đề xuất theo người sở hữu và công ty. Quyền duyệt không cho phép xác nhận thay người khác.
+- `services/chat_orchestrator.py` giới hạn bốn vòng gọi công cụ. Kết quả `ok` chứa dữ liệu, `needs_input` yêu cầu bổ sung thông tin hoặc chọn lại, `error` báo lỗi. Dùng `correlation_id` để đối chiếu khi có sự cố. Không ghi khóa, thông tin đăng nhập hay toàn bộ hội thoại vào báo cáo lỗi.
+- `services/ai_adapter.py` chọn `ai/demo.py` cho bản nhóm. Ở chế độ trực tuyến, Gemini là đầu nối chính. Grok chỉ dự phòng khi được bật và cấu hình, trong phần thời gian còn lại của cùng yêu cầu. Đọc `services/prompts.py`, `providers/` và `ai/` khi thay đổi cách trao đổi với nhà cung cấp.
+
+| Công cụ trong `services/tool_registry.py` | Đầu vào | Giới hạn |
+| --- | --- | --- |
+| `find_products` | `query`, tùy chọn `limit` | Tối đa 120 ký tự và 20 kết quả. Cần phân biệt biến thể trùng mã |
+| `get_stock_summary` | `product_id`, `warehouse_id` | Dùng cùng hàm đọc tồn với bảng, kiểm tra quyền kho |
+| `prepare_transfer_draft` | `product_id`, `source_warehouse_id`, `destination_warehouse_id`, `quantity` | Chỉ người duyệt. Tạo đề xuất chờ quyết định |
+
+Mô hình chỉ có thể đề nghị các công cụ trên. Các thao tác xác nhận, hủy và tra cứu trạng thái đi qua yêu cầu riêng của người dùng. Không thực thi SQL hay mã do mô hình sinh.
+
+## 5. Từ đề xuất đến phiếu nháp
 
 ```mermaid
 sequenceDiagram
-    actor U as Nhân viên
-    participant C as Trợ lý
-    participant S as Dịch vụ SGS
-    participant O as Odoo
-    U->>C: Nhập SKU-B-01
-    C->>S: dashboard.summary với đối tượng rỗng
-    S->>O: POST /sgs/home/summary
-    O->>O: Kiểm tra quyền và tổng hợp theo kho
-    O-->>S: warehouses và products hoặc lỗi
-    S-->>C: Kiểm tra hợp đồng trả về
-    C->>C: Tìm SKU chính xác trước, rồi tên hoặc mã gần đúng
-    C-->>U: Số liệu theo kho hoặc yêu cầu nhập rõ hơn
+    actor U as Người duyệt
+    participant C as Trợ lý SGS
+    participant O as Điều phối Chat
+    participant T as Dịch vụ điều chuyển
+    participant R as Đề xuất
+    participant P as Kho Odoo
+    U->>C: Gửi lệnh
+    C->>O: chat.send
+    O->>T: prepare_transfer_draft
+    T->>R: Tạo pending sau khi kiểm tra
+    R-->>C: Thẻ có số đề xuất và hạn
+    alt Người dùng hủy
+        C->>R: transfer.cancel
+        R-->>C: cancelled
+    else Người dùng xác nhận
+        C->>R: transfer.confirm
+        R->>R: Khóa, đọc lại, kiểm tra
+        alt Còn hợp lệ
+            R->>P: Tạo picking và move
+            P-->>R: ID phiếu và trạng thái draft
+            R-->>C: succeeded
+        else Quá hạn hoặc thiếu quyền
+            R-->>C: Từ chối, không tạo phiếu
+        end
+    end
 ```
 
-Câu hỏi ở lại trình duyệt. Nếu nhiều kết quả, hiển thị tối đa 5 gợi ý. Nếu chưa có kho được cấp, hiển thị trạng thái chưa cấp kho. Nếu bị từ chối, không dùng số liệu cũ để trả lời.
+`services/transfer_service.py` kiểm tra số lượng dương, hữu hạn, đúng độ chính xác đơn vị và hai kho khác nhau. Tuyến dùng loại điều chuyển nội bộ của kho nguồn. Phiếu nháp chỉ ghi nhu cầu, chưa bảo đảm đủ tồn khi xuất.
 
-**Phạm vi dữ liệu** theo [quyền SGS](../odoo_addons/sgs/models/res_users.py) và [controller](../odoo_addons/sgs/controllers/dashboard.py).
-
-1. Người dùng nội bộ có Chat User. Kho phải đang hoạt động, thuộc công ty hiện tại và nằm trong `allowed_warehouse_ids`. Quyền đọc Odoo vẫn áp dụng. Khi quy tắc lọc vị trí hoặc tồn không cho phép xác minh đủ phạm vi, máy chủ từ chối.
-2. Chỉ lấy hàng đang hoạt động, mã bắt đầu `SKU-`, loại `consu`, có theo dõi tồn, không lô hoặc sê-ri, đơn vị `uom.product_uom_unit`, sản phẩm dùng chung hoặc cùng công ty.
-3. Cộng `quantity` và `reserved_quantity` từ vị trí Stock và các vị trí nội bộ con đang hoạt động, cùng công ty, không ký gửi. Không có dòng tồn thì dùng cặp số 0.
-4. **Chưa giữ = tồn thực tế − đã giữ**. Giữ nguyên số âm. Ví dụ trên dữ liệu thử, Hà Nội có 220 và giữ 30, còn 190. TP.HCM có 190 và giữ 20, còn 170. Tổng hai kho còn 360. Đó là số chưa giữ, không cam kết giao hàng.
-
-## 4. Hợp đồng chung và cách thêm một tính năng
-
-| Khóa | Thao tác | Đường dẫn | Đầu vào | C.1 |
-| --- | --- | --- | --- | --- |
-| `dashboard.summary` | Đọc | `/sgs/home/summary` | `{}` | Đã nối |
-| `chat.send` | Có thể ghi đề xuất | `/sgs/chat/send` | `message`, `history` | Đăng ký, chưa bật |
-| `transfer.confirm` | Ghi | `/sgs/proposal/confirm` | `proposal_id` | Đăng ký |
-| `transfer.cancel` | Ghi | `/sgs/proposal/cancel` | `proposal_id` | Đăng ký |
-| `transfer.status` | Đọc | `/sgs/proposal/status` | `proposal_id` | Đăng ký |
-
-[Danh mục tính năng](../odoo_addons/sgs/static/src/core/feature_registry.js) lưu duy nhất một định nghĩa cho mỗi khóa. Có khóa chưa chứng minh máy chủ đã sẵn sàng. [Cờ CHAT_API_READY](../odoo_addons/sgs/static/src/chat/chat_features.js) đang tắt.
-
-1. Thống nhất khóa, đường dẫn, quyền, loại đọc/ghi và mẫu thành công, hỏi lại, thất bại. Đặt bộ kiểm tra đầu vào, đầu ra theo [contracts.js](../odoo_addons/sgs/static/src/core/contracts.js).
-2. Đăng ký một lần bằng `registerFeature({ key, route, operation, contract })` trong phần sở hữu tính năng. Nạp tài nguyên qua manifest và dùng lại điều khiển trong `components`.
-3. Từ OWL lấy `useService("sgs")` rồi gọi `await this.sgs.call("dashboard.summary", {})` như Dashboard. Phần giao diện chỉ xử lý hiển thị. [API Client](../odoo_addons/sgs/static/src/core/api_client.js) chuẩn hóa yêu cầu, kiểm tra phản hồi và giới hạn lỗi hiển thị.
-4. Máy chủ lấy người dùng từ phiên, kiểm tra quyền và tham số lại. Thêm kiểm thử Python cho nghiệp vụ, HOOT cho giao diện và ca tích hợp thật trước khi bật. Tránh sửa logic của tính năng khác.
-
-Phản hồi gồm đúng `status`, `data`, `error_code`, `message`, `correlation_id`. Mã cuối dùng đối chiếu nhật ký. Ví dụ kết quả hợp lệ khi chưa cấp kho.
-
-```json
-{"status":"ok","data":{"warehouses":[],"products":[]},"error_code":null,"message":"","correlation_id":"demo-1"}
-```
-
-Với Chat, mỗi tin tối đa 2.000 ký tự sau khi bỏ khoảng trắng hai đầu. Khi nối API, gửi tối đa 10 tin trước đó. `needs_input` cho phép `data` rỗng dạng `null` hoặc 1–20 lựa chọn có `product_id` nguyên dương duy nhất, `name` tối đa 256 ký tự, `code` tối đa 128 ký tự hoặc `null`/`false`. Chọn gợi ý điền lại ô nhập. Phản hồi lỗi dùng mã an toàn, không chuyển nguyên văn lỗi nội bộ ra giao diện.
-
-## 5. Đích tích hợp điều chuyển
-
-Luồng này cần [API #20](https://github.com/domanhquang2006-ops/SGS/pull/20), [nghiệp vụ #21](https://github.com/domanhquang2006-ops/SGS/pull/21) và công cụ #29. C.1 mới có mẫu thẻ chỉ đọc. [Sơ đồ tương tác từng bước](business_analysis.md) tách yêu cầu qua AI khỏi nút do người dùng bấm.
-
-```mermaid
-flowchart TD
-    C[Chat] --> A[Controller đã xác thực]
-    A --> L[AI đề nghị công cụ]
-    L --> V[Odoo kiểm tra tên, quyền và tham số]
-    V --> R[find_products và get_stock_summary]
-    V --> P[prepare_transfer_draft]
-    P --> Q[(sgs.transfer.proposal)]
-    U[Người duyệt bấm xác nhận] --> Q
-    Q --> D[stock.picking nháp sau kiểm tra]
-```
-
-AI chỉ được đề nghị ba công cụ đã duyệt. Chuẩn bị đề xuất đòi quyền Draft Transfer Approver và quyền với cả hai kho. Máy chủ xác định sản phẩm, đơn vị, số lượng, tuyến và hạn 10 phút. Việc chuẩn bị chưa tạo phiếu. Đổi thông tin cần thay đề xuất và xác nhận lại.
+`services/transfer_service.py` khóa bản ghi `sgs.transfer.proposal` trước khi xác nhận hoặc hủy. `models/transfer_proposal.py` kiểm tra chuyển trạng thái. Đọc lại trạng thái sau khóa giúp lần xác nhận tiếp theo nhận kết quả hiện có. Máy chủ dùng điểm khôi phục giao dịch để hoàn tác phần tạo phiếu nếu kết quả sai. Dòng `stock.move` ghi `product_uom_qty`. Không cấp lượng đã thực hiện và không tự gọi `button_validate()`.
 
 ```mermaid
 stateDiagram-v2
@@ -152,14 +136,38 @@ flowchart LR
 
 Mỗi thành viên chạy bản mã của mình và dữ liệu thử riêng. Cấu hình Compose dùng cổng 8069 mặc định, không công khai cổng PostgreSQL. `pgdata` giữ dữ liệu quan hệ, `filestore` giữ tệp của Odoo. Cần giữ cả hai khi nâng cấp. [Hướng dẫn cài và nâng cấp](../README.md). Dữ liệu minh họa của máy đã thử không tự xuất hiện trên máy mới.
 
+Bản nhóm dùng thêm `docker-compose.team.yml`, cổng `18080` và DB `sgs_team_demo`. Xem [các bước thiết lập](sgs-team.md). Tệp `migrations/19.0.1.0.1/post-demo-stock.py` kiểm tra dữ liệu mẫu trước khi bổ sung tồn. Nếu đã có giao dịch hoặc số dư liên quan, không tự dựng lại kịch bản ban đầu.
+
 ## 7. Điểm bàn giao giữa năm người
 
 | Người phụ trách theo kế hoạch | Phạm vi phối hợp | Bằng chứng cần bàn giao |
 | --- | --- | --- |
 | Quang | Dịch vụ chung #33, Dashboard #34, khung C.1 và nghiệp vụ #21 | Hợp đồng nhất quán, kiểm thử hồi quy, khóa và chống tạo phiếu trùng |
-| Kiệt | SGS-13, SGS-20 | Lặp lại cài đặt trên 5 máy. Chốt menu riêng `sgs.chat_action` theo Jira hoặc thống nhất dùng nút hiện tại. Dùng lại ChatPanel, thêm thẻ xác nhận, hủy, kiểm tra trạng thái và mở phiếu |
+| Kiệt | SGS-13, SGS-20 | Lặp lại cài đặt trên 5 máy. Kiểm tra ChatPanel, thẻ xác nhận, hủy, tra cứu trạng thái và mở phiếu theo vai trò |
 | Giang Anh | #29, SGS-16 và SGS-19 | Danh sách công cụ phía máy chủ, quyền từng vai trò và phản hồi khi thiếu thông tin hoặc nhà cung cấp lỗi |
 | Khánh | Dữ liệu #19, API #20 và kết nối #30 | Dữ liệu thử, bốn đường dẫn dùng chung, xử lý phản hồi sai và tương thích #16/#21 |
 | Nhã | #31, #32 và SGS-22 | Ma trận vai trò, nhiều phiên, mất mạng, số phiếu nháp và tồn trước/sau |
 
-**Thứ tự ghép đề xuất** — lấy [nền #33](https://github.com/domanhquang2006-ops/SGS/pull/33) → [Dashboard #34](https://github.com/domanhquang2006-ops/SGS/pull/34) → C.1. Trong môi trường tích hợp, kiểm tra [dữ liệu #19](https://github.com/domanhquang2006-ops/SGS/pull/19), ghép #20 với #21 và công cụ #29. Chạy hợp đồng và kiểm thử xuyên suốt #30/#32 trước khi bật Chat thật. Đây là thứ tự kiểm tra, không xác nhận các nhánh đã hợp nhất.
+## 8. Lịch sử tích hợp và cách kiểm tra
+
+Nền đã có phân quyền #10, nghiệp vụ điều chuyển #21, dịch vụ chung #33, Dashboard #34, Chat trong phiên #35, chọn Chat qua API #36 và thẻ xác nhận #38. Số PR khác số công việc Jira. Bảng dưới ghi các mốc tích hợp vào `staging`.
+
+| PR | Phần được ghép | Kiểm tra khi phát triển tiếp |
+| --- | --- | --- |
+| [#40](https://github.com/domanhquang2006-ops/SGS/pull/40) | Tích hợp dữ liệu và API từ công việc #19, #20, thêm nâng cấp dữ liệu mẫu | Cài mới, nâng cấp lại, phản hồi sai không được báo thành công |
+| [#41](https://github.com/domanhquang2006-ops/SGS/pull/41) | Hàm đọc tồn chung và ba công cụ | Đối chiếu số liệu cùng kho và từ chối công cụ ngoài danh sách |
+| [#42](https://github.com/domanhquang2006-ops/SGS/pull/42) | Bộ kết nối AI, mô phỏng và giới hạn thời gian | Đổi vai trò, kiểm tra công cụ và thời gian chờ |
+| [#43](https://github.com/domanhquang2006-ops/SGS/pull/43) | Compose nhóm, giao diện toàn màn hình, tra cứu đề xuất và hội thoại nhiều lượt | Thử mã trùng, đổi chế độ và mất phản hồi |
+| [#39](https://github.com/domanhquang2006-ops/SGS/pull/39) | Dữ liệu kiểm thử dùng chung và kịch bản MVP | Kiểm tra quyền, tồn và số phiếu trước/sau |
+| [#44](https://github.com/domanhquang2006-ops/SGS/pull/44) | Lớp giao tiếp nhà cung cấp và kiểm thử phản hồi | Thử lỗi với mô phỏng Gemini và Grok |
+
+[Quy trình CI](../.github/workflows/ci.yml) chạy với PR vào `staging` và `main`, cùng lượt đẩy lên `staging`. [Nhật ký 2cbbbe8](https://github.com/domanhquang2006-ops/SGS/actions/runs/50979489552/job/157383872992) ghi kết quả sau lần nhập cuối.
+
+| Bước | Bằng chứng và ý nghĩa |
+| --- | --- |
+| [Kiểm tra tĩnh](../scripts/ci/validate.py) | Kiểm tra cú pháp, đăng ký mô-đun, manifest và tệp XML, CSV |
+| [Odoo](../scripts/ci/test_odoo.sh) | Cài mới 85/85. Bản nền trước lần ghép cuối 74/74. Nâng cấp lên mã mới 85/85 rồi nâng cấp lại 85/85. Ba lượt 85 chạy lại cùng bộ kiểm thử |
+| Đồng thời POC-02 | Chạy riêng `tests/test_transfer_concurrency.py`. Xác nhận hai lần cho 1 phiếu, xác nhận trước hủy cho 1 phiếu, hủy trước xác nhận cho 0 phiếu. Tồn không đổi |
+| [Chrome và HOOT](../scripts/ci/test_hoot.mjs) | 49/49 gồm 13 bài dịch vụ, 11 Dashboard và 25 Chat. Đọc báo cáo trình duyệt và đối chiếu số bài đã đăng ký |
+
+CI dùng DB tạm và phản hồi nhà cung cấp mô phỏng. Cần nghiệm thu riêng trên năm máy, đo hiệu năng và kiểm tra nhà cung cấp thực trước khi đưa ra kết luận về môi trường vận hành. Workflow này không tự triển khai. Xem [quy trình nhánh cá nhân → staging → main](sgs-team.md).
