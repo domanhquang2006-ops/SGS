@@ -1,38 +1,15 @@
 from odoo import Command
 from odoo.exceptions import AccessError
-from odoo.tests.common import TransactionCase, new_test_user
+from odoo.tests.common import new_test_user, tagged
+
+from ..controllers.dashboard import SgsDashboard
+from ..services import transfer_service
+from .common import SgsMvpCommon
 
 
-class TestSgsAuth(TransactionCase):
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        company = cls.env.company
-        other = cls.env["res.company"].create({"name": "SGS QA Other"})
-        cls.a, cls.b = cls.env["stock.warehouse"].create([
-            {"name": "SGS QA A", "code": "SGQA", "company_id": company.id},
-            {"name": "SGS QA B", "code": "SGQB", "company_id": company.id},
-        ])
-        cls.other_wh = cls.env["stock.warehouse"].with_company(other).create({
-            "name": "SGS QA C", "code": "SGQC", "company_id": other.id,
-        })
-
-        def actor(login, role, warehouses, companies=company):
-            user = new_test_user(
-                cls.env, login=login, groups="stock.group_stock_user," + role,
-                company_id=company.id, company_ids=[Command.set(companies.ids)],
-            )
-            user.write({"allowed_warehouse_ids": [Command.set(warehouses.ids)]})
-            return user.with_user(user).with_context(allowed_company_ids=[company.id])
-
-        chat = "sgs.group_sgs_chat_user"
-        approve = "sgs.group_sgs_transfer_approver"
-        cls.staff_a = actor("sgs_qa_staff_a", chat, cls.a)
-        cls.staff_b = actor("sgs_qa_staff_b", chat, cls.b)
-        cls.manager = actor("sgs_qa_manager", approve, cls.a | cls.b)
-        cls.limited = actor("sgs_qa_limited", approve, cls.a)
-        cls.reader = actor("sgs_qa_reader", chat, cls.a | cls.b)
-        cls.multi = actor("sgs_qa_multi", chat, cls.other_wh, company | other)
+@tagged("post_install", "-at_install", "sgs")
+class TestSgsAuth(SgsMvpCommon):
+    """Authentication, warehouse isolation, and MVP smoke tests (SGS-14 / SGS-17)."""
 
     def test_module_loaded(self):
         self.assertIn("allowed_warehouse_ids", self.env["res.users"]._fields)
@@ -40,7 +17,8 @@ class TestSgsAuth(TransactionCase):
 
     def test_staff_scope(self):
         for user, own, denied in (
-            (self.staff_a, self.a, self.b), (self.staff_b, self.b, self.a),
+            (self.staff_a, self.a, self.b),
+            (self.staff_b, self.b, self.a),
         ):
             self.assertEqual(user._sgs_check_warehouse_access(own.id).id, own.id)
             with self.assertRaises(AccessError):
@@ -69,8 +47,10 @@ class TestSgsAuth(TransactionCase):
         with self.assertRaises(AccessError):
             self.multi._sgs_check_warehouse_access(self.other_wh.id)
         switched = self.multi.with_context(allowed_company_ids=[self.other_wh.company_id.id])
-        self.assertEqual(switched._sgs_check_warehouse_access(self.other_wh.id).id,
-                         self.other_wh.id)
+        self.assertEqual(
+            switched._sgs_check_warehouse_access(self.other_wh.id).id,
+            self.other_wh.id,
+        )
 
     def test_self_grant(self):
         with self.assertRaises(AccessError):
@@ -84,3 +64,88 @@ class TestSgsAuth(TransactionCase):
         })
         with self.assertRaises(AccessError):
             self.manager._sgs_check_transfer_access(self.a.id, self.b.id)
+
+    def test_tc_sgs_001_module_install_and_chat_smoke(self):
+        """TC-SGS-001: Verify clean module install, SGS security groups, menu, and dashboard controller smoke."""
+        module = self.env["ir.module.module"].search([("name", "=", "sgs")], limit=1)
+        self.assertEqual(module.state, "installed")
+
+        chat_group = self.env.ref("sgs.group_sgs_chat_user")
+        approver_group = self.env.ref("sgs.group_sgs_transfer_approver")
+        self.assertIn(chat_group, approver_group.implied_ids)
+
+        action = self.env.ref("sgs.action_dashboard")
+        menu = self.env.ref("sgs.menu_dashboard")
+        self.assertEqual(action.tag, "sgs.dashboard")
+        self.assertEqual(menu.action, action)
+        self.assertIn(chat_group, menu.group_ids)
+
+        dashboard = SgsDashboard()
+        ok_resp = dashboard._response(self.staff_a.env, {})
+        self.assertEqual(ok_resp["status"], "ok")
+        self.assertEqual([wh["id"] for wh in ok_resp["data"]["warehouses"]], [self.wh_a.id])
+
+        plain_stock_user = new_test_user(
+            self.env,
+            login="sgs_qa_plain_stock",
+            groups="stock.group_stock_user",
+        )
+        with self.assertRaises(AccessError):
+            plain_stock_user.with_user(plain_stock_user)._sgs_check_chat_access()
+        denied_resp = dashboard._response(plain_stock_user.with_user(plain_stock_user).env, {})
+        self.assertEqual(denied_resp["error_code"], "ACCESS_DENIED")
+
+    def test_tc_sgs_006_cross_warehouse_and_proposal_isolation(self):
+        """TC-SGS-006: Enforce server-side cross-warehouse denial for sgs_qa_staff_a across ORM and controller."""
+        # Authorized WH-A read works under staff_a env.user (no sudo).
+        self.assertEqual(
+            self.aggregate_stock(self.staff_a.env, self.sku_std_01, self.wh_a),
+            (20.0, 5.0, 15.0),
+        )
+
+        # Cross-warehouse WH-B query must be denied at server side.
+        with self.assertRaises(AccessError):
+            self.aggregate_stock(self.staff_a.env, self.sku_std_01, self.wh_b)
+
+        # Dashboard controller never leaks WH-B warehouse or stock figures to staff_a.
+        resp = SgsDashboard()._response(self.staff_a.env, {})
+        self.assertEqual(resp["status"], "ok")
+        wh_ids = [w["id"] for w in resp["data"]["warehouses"]]
+        self.assertEqual(wh_ids, [self.wh_a.id])
+        self.assertNotIn(self.wh_b.id, wh_ids)
+        products_by_id = {p["id"]: p for p in resp["data"]["products"]}
+        self.assertEqual(products_by_id[self.sku_std_01.id]["stock"], {str(self.wh_a.id): [20.0, 5.0]})
+
+        # staff_a lacks approver group & WH-B scope -> prepare_transfer_draft must fail cleanly.
+        before_pickings = self.env["stock.picking"].search_count([])
+        transfer_res = transfer_service.prepare_transfer_draft(
+            self.staff_a.env,
+            {
+                "product_id": self.sku_std_01.id,
+                "source_warehouse_id": self.wh_a.id,
+                "destination_warehouse_id": self.wh_b.id,
+                "quantity": 1,
+            },
+            correlation_id="qa-tc-006",
+        )
+        self.assertEqual(transfer_res["status"], "error")
+        self.assertEqual(transfer_res["error_code"], "ACCESS_DENIED")
+        self.assertEqual(self.env["stock.picking"].search_count([]), before_pickings)
+
+        # Cross-user proposal isolation: another approver/user cannot inspect or confirm manager_a's proposal.
+        created = transfer_service.prepare_transfer_draft(
+            self.manager_a.env,
+            {
+                "product_id": self.sku_std_01.id,
+                "source_warehouse_id": self.wh_a.id,
+                "destination_warehouse_id": self.wh_b.id,
+                "quantity": 1,
+            },
+            correlation_id="qa-tc-006-mgr",
+        )
+        self.assertEqual(created["status"], "ok")
+        pid = created["data"]["proposal_id"]
+        for actor in (self.staff_a, self.limited):
+            proxy = self.env["sgs.transfer.proposal"].with_user(actor)
+            self.assertEqual(proxy.sgs_get_proposal_status(pid)["error_code"], "ACCESS_DENIED")
+            self.assertEqual(proxy.sgs_confirm_proposal(pid)["error_code"], "ACCESS_DENIED")

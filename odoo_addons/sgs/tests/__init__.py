@@ -1,3 +1,4 @@
+from . import common
 from . import test_auth
 from . import test_dashboard
 from . import test_chat_availability
@@ -7,3 +8,4 @@ from . import test_mvp_base_data
 from . import test_tool_registry
 from . import test_ai_adapter
 from . import test_ai_providers
+from . import test_mvp_qa
