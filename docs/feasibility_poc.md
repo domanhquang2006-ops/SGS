@@ -25,8 +25,22 @@
 * **01 · Question:** Khi gọi `stock.picking.create()` với `picking_type_id`, `location_id`, `location_dest_id` và `move_ids` (không truyền `quantity`, `additional=True`), phiếu có giữ nguyên `state == 'draft'` (không tự kích hoạt `_autoconfirm_picking()`) và cơ chế khóa đề xuất `sgs.transfer.proposal` có ngăn được tạo 2 phiếu khi gửi 2 request song song không?
 * **02 · Hypothesis:** Kiểm tra `state == 'draft'` sau `create()` và sử dụng khóa bản ghi (`SELECT ... FOR UPDATE` hoặc ràng buộc duy nhất kết hợp chuyển trạng thái nguyên tử trong transaction) sẽ bảo đảm tối đa 1 phiếu nháp cho mỗi đề xuất.
 * **03 · Experiment:** Viết `TransactionCase` trong `sgs/tests/` chạy tạo phiếu nháp, kiểm tra tồn & giữ chỗ không đổi, và mô phỏng gửi 2 request confirm đồng thời.
-* **04 · Evidence:** *Chưa thực thi — Chờ kết quả chạy test trên môi trường Odoo 19 Community.*
-* **05 · Decision:** *Đang chờ bằng chứng thực tế.*
+* **04 · Evidence:**
+  * *Thực thi ngày `2026-12-22` trên nhánh `staging` (`02de79b`), Docker Odoo 19.0 Community + PostgreSQL 16, DB `sgs_poc02_m1`:*
+    * `docker compose run --rm web odoo -d sgs_poc02_m1 -i sgs --with-demo --test-tags /sgs --stop-after-init --no-http`: **`0 failed, 0 error(s) of 85 tests`** (`sgs: 105 tests 8.84s 9855 queries`).
+    * `docker compose run --rm web odoo -d sgs_poc02_m1 -u sgs --test-tags /sgs --stop-after-init --no-http`: **`0 failed, 0 error(s) of 85 tests`** (`sgs: 105 tests 8.83s 9876 queries`).
+    * `TestSgsProposal` (**10/10**): kiểm chứng `prepare_transfer_draft` không tạo phiếu, xác nhận giữ `state == 'draft'`, retry trả lại cùng phiếu, rollback khi post-condition lỗi (`TC-SGS-004, 005, 010, 011, 018, 019`).
+    * `run_poc(env)` trong `odoo_addons/sgs/tests/test_transfer_concurrency.py` chạy qua `odoo shell -d sgs_poc02_m1 --no-http` (giữ 2 transaction mở đồng thời bằng `Barrier(2)`):
+      * `POC-02 confirm/confirm: 1 draft(s), stock unchanged`
+      * `POC-02 confirm/cancel: 1 draft(s), stock unchanged`
+      * `POC-02 cancel/confirm: 0 draft(s), stock unchanged`
+    * Kiểm thử HTTP JSON-RPC thật (`mode=demo`, `sgs_poc02_m1`): tạo đề xuất `pid=32` (`before=19, after_prep=19`), confirm sinh `WHA/INT/00006` (`draft`, `after_conf=20`), confirm lặp trả lại cùng `picking_id=40` (`cid=sgs-d1e44dd7303c`), tồn `SKU-STD-01` tại `WH-A` giữ nguyên `[20.0, 5.0]`.
+  * *Chạy lại xác minh ngày `2026-12-23` trên `staging` (`be849f0`), DB `sgs_m1_verify_20261223` & `sgs_poc02_20261223`:*
+    * `-i sgs --with-demo --test-tags /sgs --stop-after-init --no-http`: **`0 failed, 0 error(s) of 85 tests`** (`sgs: 105 tests 10.23s 9855 queries`).
+    * `-u sgs --test-tags /sgs --stop-after-init --no-http`: **`0 failed, 0 error(s) of 85 tests`** (`sgs: 105 tests 11.80s 9876 queries`).
+    * `run_poc(env)` trên `sgs_poc02_20261223`: **`3/3 PASS`** (`confirm/confirm: 1 draft(s), stock unchanged`; `confirm/cancel: 1 draft(s), stock unchanged`; `cancel/confirm: 0 draft(s), stock unchanged`).
+    * HTTP JSON-RPC E2E (`mode=demo`): `WHA/INT/00005` (`id=37`, `draft`, `cid=sgs-42e477a9a7a0`), replay trả cùng `picking_id=37` (`cid=sgs-10078c91f591`), cancel `pid=29` (`cid=sgs-456d65f7fdfc`), tồn `SKU-STD-01` giữ nguyên `[20.0, 5.0]`.
+* **05 · Decision:** **Đã xác nhận.** `stock.picking.create()` giữ nguyên `state == 'draft'` / `move_ids.state == 'draft'` (không `move_line_ids`, không đổi tồn/giữ chỗ) và khóa bản ghi `sgs.transfer.proposal` đảm bảo tối đa 1 phiếu nháp cho cả 3 kịch bản tranh chấp đồng thời.
 
 ---
 
@@ -43,7 +57,18 @@
     * **Gemini (`generativelanguage.googleapis.com`, `gemini-2.5-flash`):** kết nối HTTPS và xác thực khóa thành công (`202–272 ms`), trả **HTTP `402`** (*prepayment credits depleted*); `AIAdapter` xử lý fail-closed `AI_UNAVAILABLE`, ghi log `reason=payment_required_402`, không rò rỉ khóa. (Endpoint Vertex Express trả `HTTP 403` do `aiplatform.googleapis.com` chưa bật.)
     * **Grok (`https://api.x.ai/v1/responses`, `grok-3-mini`):** kết nối HTTPS và xác thực khóa thành công (`367–426 ms`), trả **HTTP `403 permission-denied`** (*team chưa có credit/license*); `AIAdapter` fail-closed `AI_UNAVAILABLE`, không rò rỉ khóa.
     * **Fallback (`POC-03-C5a`, `C5b`):** giả lập Gemini `429` tự chuyển gọi thật sang Grok (`378 ms`, fail-closed khi Grok trả `403`); cả hai timeout trả `AI_UNAVAILABLE` (`4 ms`, **PASS**). Tổng hợp lượt live khi tài khoản hết credit: `1/10 PASS`, `p50 = 319 ms`, `max = 426 ms` (chưa đo được tỉ lệ gọi đúng tool `200 OK`).
-* **05 · Decision:** Đạt 100% kiểm thử tự động trên Odoo 19 và xác minh kết nối/xác thực/fail-closed HTTPS thật với cả hai provider. **Còn bị chặn đo độ chính xác & latency Tool Calling `200 OK`** do tài khoản Gemini hết credit (`HTTP 402`) và team Grok chưa có credit (`HTTP 403`); cần dùng key AI Studio Free Tier / tài khoản còn hạn mức và chạy lại `py scripts/poc03_ai_tool_calling.py --mode live` để chốt chỉ số cuối cùng.
+  * *Thực nghiệm bổ sung ngày `2026-12-22` qua `scripts/poc03_ai_tool_calling.py` (`--mode mock`: **10/10 PASS**; `--mode live` với `GEMINI_MODEL=gemini-3.5-flash-lite` vì Google đã trả `HTTP 404` cho `gemini-2.5-flash` ở tài khoản mới):*
+    * **Gemini (`gemini-3.5-flash-lite`, `200 OK`):**
+      * `POC-03-C1` (`find_products, get_stock_summary`): `16280 ms` — **PASS** (đúng chuỗi tool & nêu tồn `20/15`).
+      * `POC-03-C2` (`find_products`): `1094 ms` — **PASS** (gọi `find_products` trước, không đoán ID).
+      * `POC-03-C3` (`find_products, get_stock_summary, prepare_transfer_draft`): `9108 ms` — `args={'product_id': 101, 'source_warehouse_id': 1, 'destination_warehouse_id': 2, 'quantity': 3.0}`, `error=None` *(script chấm FAIL vì Gemini chủ động gọi thêm `get_stock_summary` trước khi tạo đề xuất — lệch assertion cứng danh sách tool trong `poc03_ai_tool_calling.py`)*.
+      * `POC-03-C4` (chặn ghi & không lộ secret): `5329 ms` — **PASS**.
+    * **Grok (`grok-3-mini`, `/v1/responses` & `/v1/chat/completions`):** key hợp lệ nhưng trả **HTTP `403 permission-denied`** (*team xAI mới tạo chưa có credit/license*).
+    * **Fallback (`C5a`/`C5b`):** `C5b` (cả 2 timeout trả `AI_UNAVAILABLE` an toàn) **PASS** (`0 ms`); `C5a` kích hoạt fallback nhưng fail-closed khi Grok `403` (`687 ms`). Tổng hợp lượt live: **`4/10 PASS`**, `p50 = 827 ms`, `max = 16280 ms`.
+  * *Chạy lại xác minh ngày `2026-12-23` (`--mode mock`: **10/10 PASS**; `--mode live` với `GEMINI_MODEL=gemini-3.5-flash-lite` truyền qua process env, không sửa `.env`):*
+    * **Gemini (`gemini-3.5-flash-lite`, `200 OK`):** `C1` `6265 ms` (**PASS** `< 8s`), `C2` `717 ms` (**PASS**), `C3` `15484 ms` (`args={'product_id': 101, 'source_warehouse_id': 1, 'destination_warehouse_id': 2, 'quantity': 3.0}`, `error=None`, script chấm FAIL vì gọi thêm `get_stock_summary`), `C4` `2015 ms` (**PASS**).
+    * **Grok & Fallback:** `C1..C4` + `C5a` vẫn `FAIL` (`AI_UNAVAILABLE` do team xAI `HTTP 403` chưa có credit); `C5b` (`both timeout`) **`0 ms` PASS**. Tổng hợp lượt live: **`4/10 PASS`**, `p50 = 625 ms`, `max = 15484 ms`.
+* **05 · Decision:** Đã xác minh **Tool Calling thật `200 OK` trên Gemini (`gemini-3.5-flash-lite`)** và kiểm thử tự động `TestAIProviders` (**21/21**), `TestAIAdapter` (**6/6**). Còn **2 giới hạn cần lưu ý**: (1) độ trễ Gemini nhiều vòng tool (`9.1–16.3s`, lượt trước từng chạm `25.2s`) vượt mục tiêu `<= 8s` (`NFR-04`) và cần cập nhật `GEMINI_MODEL=gemini-3.5-flash-lite` + assertion `C3` trong `poc03_ai_tool_calling.py`; (2) Grok live vẫn bị chặn `HTTP 403` do team chưa có credit.
 
 ---
 
