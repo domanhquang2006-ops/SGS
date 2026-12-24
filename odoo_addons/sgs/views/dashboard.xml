@@ -8,4 +8,8 @@
     <menuitem id="menu_sgs_root" name="SGS" sequence="1" groups="sgs.group_sgs_chat_user"/>
     <menuitem id="menu_dashboard" name="Tổng quan" parent="menu_sgs_root" sequence="1"
               action="action_dashboard" groups="sgs.group_sgs_chat_user"/>
+    <menuitem id="menu_transfers" name="Phiếu chuyển kho" parent="menu_sgs_root" sequence="2"
+              action="stock.method_action_picking_tree_internal" groups="stock.group_stock_user"/>
+    <menuitem id="menu_users" name="Quản lý người dùng" parent="menu_sgs_root" sequence="90"
+              action="base.action_res_users" groups="base.group_erp_manager"/>
 </odoo>
