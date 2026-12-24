@@ -243,6 +243,78 @@ const proposalReply = {
     correlation_id: "prop-1",
 };
 
+test("Repeat request reuses the pending card and recall reads the original picking", async () => {
+    await makeMockEnv();
+    const calls = [];
+    const success = { ...reply, data: {
+        proposal_id: 15, state: "succeeded", picking_id: 42,
+        picking_name: "WH/INT/00042", picking_state: "draft",
+    } };
+    const chat = createChatSession({
+        async call(key, params) {
+            calls.push([key, params.proposal_id]);
+            return key === "chat.send" ? proposalReply : success;
+        },
+    }, true, () => "owner", true);
+    await chat.send("Chuyển SKU-3 4 East West");
+    await chat.send("Chuyển SKU-3 4 East West");
+    expect(chat.state.entries.filter(e => e.proposal).length).toBe(1);
+    await chat.confirmProposal(chat.state.entries.at(-1).id);
+    await chat.send("Tạo lại phiếu đó");
+    expect(chat.state.entries.at(-1).recalled.picking_name).toBe("WH/INT/00042");
+    expect(calls.map(([key]) => key)).toEqual(["chat.send", "chat.send", "transfer.confirm", "transfer.status"]);
+    expect(calls.at(-1)[1]).toBe(15);
+    chat.clear();
+    chat.selectMode(true);
+    await chat.send("tạo lại phiếu vừa rồi");
+    expect(chat.state.error).toMatch(/Tra cứu đề xuất/);
+    expect(calls.length).toBe(4);
+});
+
+test("Server shortage, duplicate link and stock recheck require explicit review", async () => {
+    const card = {
+        ...sampleProposal,
+        source_stock: { on_hand: 10, reserved: 7, shortage: 1 },
+        previous: { picking_id: 32, picking_name: "WH/32", picking_state: "draft" },
+    };
+    let confirms = 0;
+    patchWithCleanup(rpc, {
+        async _rpc(route, params, settings) {
+            if (route === "/sgs/home/summary") return stock;
+            if (route === "/sgs/chat/send") {
+                return { ...proposalReply, data: { ...proposalReply.data, proposal: card } };
+            }
+            if (route === "/sgs/proposal/confirm") {
+                confirms++;
+                return { ...reply, data: {
+                    ...card, state: "pending", review_stock: true,
+                    source_stock: { on_hand: 10, reserved: 9, shortage: 3 },
+                } };
+            }
+            return super._rpc(route, params, settings);
+        },
+    });
+    const app = await mountWithCleanup(Dashboard);
+    await animationFrame();
+    const chat = app.env.services["sgs.chat_session"];
+    chat.state.live = true;
+    await click(".sgs-assistant-toggle");
+    await chat.send("Chuyển SKU-3 4 East West");
+    await animationFrame();
+    expect(".proposal-stock").toHaveText(/Thiếu 1/);
+    expect(".proposal-previous").toHaveText(/WH\/32/);
+    expect(".proposal-confirm").toHaveText(/Tạo thêm phiếu mới/);
+    expect(confirms).toBe(0);
+    await click(".proposal-confirm");
+    await animationFrame();
+    expect(confirms).toBe(1);
+    expect(".proposal-stock").toHaveText(/Thiếu 3/);
+    expect(".sgs-proposal-card.state-pending").toHaveCount(1);
+    await click(".proposal-adjust");
+    await animationFrame();
+    expect(chat.state.draft).toBe("Chuyển SKU-3 4 East West");
+});
+
 test("SGS20 - shows warehouse scope, locks confirm against double click and opens draft picking", async () => {
     const confirmHold = new Deferred();
     const rpcCalls = [];

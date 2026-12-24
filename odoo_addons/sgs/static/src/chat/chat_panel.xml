@@ -40,6 +40,17 @@
           <strong t-if="entry.role === 'user'">Người dùng</strong>
           <strong t-else="">Trợ lý SGS</strong>
           <div t-esc="entry.content"/>
+          <div t-if="entry.recalled">
+            <span t-esc="statusLabel(entry.recalled)"/>
+            <button t-if="entry.recalled.picking_id" class="proposal-reopen" type="button"
+                    t-on-click="() => this.openPicking(entry.recalled)">
+              Mở phiếu <t t-esc="entry.recalled.picking_name"/>
+            </button>
+            <button t-elif="entry.recalled.previous" class="proposal-reopen" type="button"
+                    t-on-click="() => this.openPicking(entry.recalled.previous)">
+              Mở phiếu cũ <t t-esc="entry.recalled.previous.picking_name"/>
+            </button>
+          </div>
           <t t-if="entry.choices">
             <button t-foreach="entry.choices" t-as="choice" t-key="choice.product_id"
                     t-on-click="() => this.fill(choice.name + (choice.code ? ' ' + choice.code : ''))"
@@ -60,13 +71,23 @@
               <span t-esc="entry.proposal.source_warehouse_name"/> → <span t-esc="entry.proposal.destination_warehouse_name"/>
             </div>
             <t t-set="snap" t-value="sourceStockInfo(entry.proposal)"/>
-            <div t-if="snap" class="proposal-stock">
+            <div t-if="snap &amp;&amp; entry.proposal.state === 'pending'" class="proposal-stock">
               <div t-if="snap.hasStock">
                 Kho nguồn: Tồn <t t-esc="formatQty(snap.qty)"/> · Đã giữ <t t-esc="formatQty(snap.held)"/> · Khả dụng <t t-esc="formatQty(snap.available)"/>
               </div>
               <div t-if="snap.pendingOutgoing !== null">
                 Đang chia sang kho khác (chưa xuất): <t t-esc="formatQty(snap.pendingOutgoing)"/>
               </div>
+              <p t-if="snap.shortage > 0" class="proposal-error" role="alert">
+                Thiếu <t t-esc="formatQty(snap.shortage)"/> <t t-esc="entry.proposal.product_uom_name"/>.
+                Sau khi xác nhận trong Kho, phiếu sẽ chờ đến khi giữ đủ hàng.
+              </p>
+            </div>
+            <div t-if="entry.proposal.previous &amp;&amp; entry.proposal.state === 'pending'">
+              <button type="button" class="proposal-previous" t-on-click="() => this.openPicking(entry.proposal.previous)">
+                Mở phiếu cũ <t t-esc="entry.proposal.previous.picking_name"/>
+                (<t t-esc="pickingState(entry.proposal.previous.picking_state)"/>)
+              </button>
             </div>
             <div t-if="entry.proposal.state === 'pending' || entry.proposal.state === 'expired' || entry.proposal.state === 'processing'" class="proposal-expiry">
               <span>Thời hạn: <strong t-esc="countdownText(entry.proposal)"/></span>
@@ -83,8 +104,13 @@
                         t-att-disabled="isActionDisabled(entry.proposal)"
                         t-on-click="() => this.chat.confirmProposal(entry.id)">
                   <t t-if="entry.proposal.busy">Đang xử lý…</t>
+                  <t t-elif="entry.proposal.previous">Tạo thêm phiếu mới</t>
+                  <t t-elif="snap &amp;&amp; snap.shortage > 0">Tạo phiếu nháp</t>
                   <t t-else="">Xác nhận</t>
                 </button>
+                <button t-if="entry.request &amp;&amp; snap &amp;&amp; snap.shortage > 0" type="button"
+                        class="proposal-adjust" t-att-disabled="entry.proposal.busy || s.busy || !!s.draft"
+                        t-on-click="() => this.adjust(entry)">Điều chỉnh</button>
                 <button type="button" class="proposal-cancel"
                         t-att-disabled="isActionDisabled(entry.proposal)"
                         t-on-click="() => this.chat.cancelProposal(entry.id)">
