@@ -17,5 +17,12 @@ for xmlid in ("base.user_demo", "base.demo_user0"):
     if user:
         user.active = False
 
+# Odoo lets anyone register by default. Accounts are created by the admin only.
+params.set_param("auth_signup.invitation_scope", "b2b")
+params.set_param("auth_signup.reset_password", "False")
+
+# Build web assets here: compiling them on a 512 MB server can run out of memory.
+env["ir.qweb"]._pregenerate_assets_bundles()
+
 env.cr.commit()
 print("SGS setup done")
