@@ -73,7 +73,7 @@
         border: 1px solid #d6deea; width: 100%; margin-top: 9px;
         text-align: left; font-weight: 550;
         i { color: var(--chat-teal); }
-        i:last-child { margin-left: auto; }
+        i:last-child:not(:first-child) { margin-left: auto; }
     }
     .bubble {
         width: fit-content; max-width: 100%; padding: 13px 16px; border-radius: 14px 14px 14px 3px;

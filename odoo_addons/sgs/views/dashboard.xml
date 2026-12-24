@@ -12,4 +12,10 @@
               action="stock.method_action_picking_tree_internal" groups="stock.group_stock_user"/>
     <menuitem id="menu_users" name="Quản lý người dùng" parent="menu_sgs_root" sequence="90"
               action="base.action_res_users" groups="base.group_erp_manager"/>
+    <record id="asset_primary_variables" model="ir.asset">
+        <field name="name">SGS colours</field>
+        <field name="bundle">web._assets_primary_variables</field>
+        <field name="directive">prepend</field>
+        <field name="path">sgs/static/src/shell/primary_variables.scss</field>
+    </record>
 </odoo>

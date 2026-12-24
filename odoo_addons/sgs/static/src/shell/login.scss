@@ -1,0 +1,8 @@
+.oe_login_form {
+    .btn-primary {
+        --btn-bg: #087770; --btn-border-color: #087770;
+        --btn-hover-bg: #075e59; --btn-hover-border-color: #075e59;
+        --btn-active-bg: #075e59; --btn-active-border-color: #075e59;
+    }
+    .btn-link, a:not(.btn) { color: #087770; }
+}

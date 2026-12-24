@@ -4,33 +4,7 @@
   <div class="sgs-workspace" t-ref="workspace" t-att-class="{'has-chat': s.chatOpen}">
   <t t-set="r" t-value="report"/>
   <button t-if="s.menuOpen" class="sgs-shade" aria-label="Đóng danh mục" t-on-click="() => this.s.menuOpen = false"/>
-  <nav class="sgs-rail" aria-label="Điều hướng SGS" t-att-class="{'is-open': s.menuOpen}">
-    <div class="sgs-brand"><i class="fa fa-cube"/><div>SGS<small>ĐIỀU HÀNH KHO</small></div></div>
-    <t t-foreach="pages" t-as="page" t-key="page_index">
-      <small t-if="page_index === 0">VẬN HÀNH</small>
-      <small t-if="page_index === 5">QUẢN TRỊ</small>
-      <button t-att-aria-current="s.page === page_index ? 'page' : false"
-              t-on-click="() => this.navigate(page_index)">
-        <i t-att-class="'fa fa-fw fa-' + page[1]"/><t t-esc="page[0]"/>
-        <b t-if="page_index === 4 and r.alerts" t-esc="r.alerts"/>
-      </button>
-    </t>
-    <button t-foreach="shortcuts" t-as="link" t-key="link.id"
-            t-on-click="() => this.menu.selectMenu(link.id)">
-      <i t-att-class="'fa fa-fw fa-' + link.icon"/><t t-esc="link.name"/>
-    </button>
-    <div class="sgs-account">
-      <button t-on-click="() => this.navigate(6)"><i class="fa fa-user-circle"/>
-        <t t-if="isAdmin">Quản trị viên</t><t t-elif="canTransfer">Quản lý kho</t><t t-else="">Tra cứu kho</t>
-      </button>
-      <select t-if="otherApps.length" aria-label="Mở ứng dụng Odoo"
-              t-on-change="ev => this.menu.selectMenu(+ev.target.value)">
-        <option value="" disabled="disabled" selected="selected">Ứng dụng Odoo ↗</option>
-        <option t-foreach="otherApps" t-as="app" t-key="app.id" t-att-value="app.id" t-esc="app.name"/>
-      </select>
-      <a href="/web/session/logout?redirect=/web/login">Đăng xuất</a>
-    </div>
-  </nav>
+  <SgsRail menu="menu" page="s.page" alerts="r.alerts" open="s.menuOpen" onNavigate="page => this.navigate(page)"/>
   <div class="sgs-dashboard">
     <header class="sgs-bar">
       <button class="sgs-hamb" aria-label="Danh mục" t-on-click="() => this.s.menuOpen = true"><i class="fa fa-bars"/></button>
