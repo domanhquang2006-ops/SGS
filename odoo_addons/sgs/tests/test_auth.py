@@ -1,5 +1,5 @@
 from odoo import Command
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, ValidationError
 from odoo.tests.common import new_test_user, tagged
 
 from ..controllers.dashboard import SgsDashboard
@@ -56,6 +56,17 @@ class TestSgsAuth(SgsMvpCommon):
         with self.assertRaises(AccessError):
             self.staff_a.write({"allowed_warehouse_ids": [Command.link(self.b.id)]})
         self.assertEqual(self.staff_a.allowed_warehouse_ids.ids, [self.a.id])
+
+    def test_web_client_warehouse_commands(self):
+        """The web client sends link and unlink commands without the trailing zero."""
+        staff = self.env["res.users"].browse(self.staff_a.id)
+        staff.write({"allowed_warehouse_ids": [[Command.LINK, self.b.id]]})
+        self.assertEqual(set(staff.allowed_warehouse_ids.ids), {self.a.id, self.b.id})
+        staff.write({"allowed_warehouse_ids": [[Command.UNLINK, self.a.id]]})
+        self.assertEqual(staff.allowed_warehouse_ids.ids, [self.b.id])
+        for command in ([Command.LINK], [Command.LINK, True], [Command.LINK, self.b.id, 7]):
+            with self.subTest(command=command), self.assertRaises(ValidationError):
+                staff.write({"allowed_warehouse_ids": [command]})
 
     def test_revocation(self):
         self.manager._sgs_check_transfer_access(self.a.id, self.b.id)
