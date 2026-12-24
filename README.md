@@ -2,7 +2,7 @@
 
 > **Đề tài:** Xây dựng hệ thống quản lý chuỗi cung ứng (SCM) và kho vận thông minh cho doanh nghiệp bán lẻ / thương mại điện tử (mô hình Tổng kho Phân phối cho Siêu thị, Chuỗi bán lẻ & Kênh TMĐT).  
 > **Khóa học:** Chuyên đề Python — ITC × AntKing Group (2026)  
-> **Bản tích hợp `staging` · `2cbbbe8` · 22/12/2026** — Bảng tồn kho, Chat, đề xuất và xác nhận tạo phiếu nháp đã kết nối trong addon `sgs`. Bản nhóm dùng dữ liệu Odoo và bộ hiểu lệnh mô phỏng.
+> **Bản tích hợp `staging`** — Bảng tồn kho, Chat, đề xuất và xác nhận tạo phiếu nháp đã kết nối trong addon `sgs`. Bản nhóm dùng dữ liệu Odoo và bộ hiểu lệnh mô phỏng.
 >
 > [Dựng bản nhóm trên máy](docs/sgs-team.md) · [Học luồng nghiệp vụ và API](docs/sgs-integration.md) · [Kiến trúc và cây mã nguồn](docs/architecture.md) · [CI đã chạy](https://github.com/domanhquang2006-ops/SGS/actions/runs/50979489552)
 
@@ -40,7 +40,7 @@ Nhóm **SGSiverTeam** phân công 5 mảng sở hữu chính theo hướng dẫn
 | 4 | **Quỳnh Vương Thanh Nhã** | `tnha4209@gmail.com` | `tnha4209-cmyk` | **Quality & Verification (Main)** | Business & Product, Test Automation | [tester.md](docs/tester.md) |
 | 5 | **Trần Vũ Giang Anh** | `teiusoa@gmail.com` |`teiusoa-web` | **Technical Research & AI/Odoo Co-Dev (Main)** | Business & Product, Quality & Verification | [odoo_research.md](docs/odoo_research.md), [ai_research.md](docs/ai_research.md), [feasibility_poc.md](docs/feasibility_poc.md) |
 
-> **Quy trình Git của nhóm** — Nhận task Jira, tạo issue, tách nhánh `issue-<số>-<tên-ngắn>` từ `origin/staging` rồi mở PR vào `staging` có `Closes #<số>`. Khi `sgs-ci` đạt và đã merge, dev tạo issue `[QA Test]` cho tester. Không tự mở PR vào `main`: phải báo nhóm và để người phụ trách thực hiện. Xem [quy trình đầy đủ](AGENTS.md) ở mục 5 và [các bước gửi mã](docs/sgs-team.md).
+> **Quy trình Git của nhóm** — Nhận task Jira, tạo issue, tách nhánh `issue-<số>-<tên-ngắn>` từ `origin/staging` rồi mở PR vào `staging` có `Closes #<số>`. Dev tạo issue `[QA Test]` và ghi số vào PR trước khi merge. Không tự mở PR vào `main`: báo Quang để kiểm tra và quyết định. Xem [quy trình đầy đủ](AGENTS.md) ở mục 5 và [các bước gửi mã](docs/sgs-team.md).
 
 ---
 
@@ -79,7 +79,7 @@ SGS/
 
 ## 5. Chạy trên máy phát triển với Docker Compose (SGS-13)
 
-Chọn **một** cấu hình. [Bản nhóm](docs/sgs-team.md) dùng cả hai tệp Compose, cổng `18080` và DB thử `sgs_team_demo` để tập quy trình điều chuyển. Các bước dưới đây dùng riêng `docker-compose.yml`, cổng mặc định `8069` và DB `sgs_odoo19`. Cấu hình cơ sở mặc định tắt Chat API nhưng vẫn có tra cứu trực tiếp. Cả hai dùng [addon SGS](odoo_addons/sgs/__manifest__.py) với `base`, `web`, `stock` và chỉ mở web trên máy chạy Docker.
+Dev trong nhóm dùng [bản nhóm](docs/sgs-team.md). Chỉ dùng các bước dưới đây khi cần cấu hình cơ sở. Khi tạo DB, chọn **Demo data** để có kho và sản phẩm mẫu. [Bản nhóm](docs/sgs-team.md) dùng cả hai tệp Compose, cổng `18080` và DB thử `sgs_team_demo` để tập quy trình điều chuyển. Các bước dưới đây dùng riêng `docker-compose.yml`, cổng mặc định `8069` và DB `sgs_odoo19`. Cấu hình cơ sở mặc định tắt Chat API nhưng vẫn có tra cứu trực tiếp. Cả hai dùng [addon SGS](odoo_addons/sgs/__manifest__.py) với `base`, `web`, `stock` và chỉ mở web trên máy chạy Docker.
 
 ### 5.1. Chuẩn bị một lần
 

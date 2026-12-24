@@ -2,6 +2,11 @@
 
 File này quy định tiêu chuẩn kỹ thuật, ranh giới kiến trúc và quy tắc bảo mật bắt buộc cho dự án **SGS** (Chuyên đề Python ITC × AntKing 2026).
 
+> **BẮT BUỘC với cả dev và AI:** PR thêm tính năng hoặc đổi hành vi phải có issue `[QA Test]`
+> và ghi số issue đó trong PR **trước khi merge** (mục 5.3).
+> Chỉ cần **tạo** issue, không chờ tester test xong. Tester test sau khi merge vào `staging`.
+> AI phải tự nhắc và soạn issue này, không chờ dev yêu cầu.
+
 ---
 
 ## 1. Ngữ cảnh & Tech Stack Bắt buộc
@@ -39,6 +44,40 @@ File này quy định tiêu chuẩn kỹ thuật, ranh giới kiến trúc và q
    * Mọi công cụ chạy bằng `request.env.user` và kiểm tra quyền sở hữu/kho phía server; không dùng `sudo()` lách quyền.
    * Thao tác ghi qua Chatbot **chỉ tạo phiếu ở trạng thái Nháp (`Draft`/`RFQ`)** sau khi người dùng bấm nút **Xác nhận** trên đề xuất còn hiệu lực (và chống double-submit).
 4. **Không bịa model/field chưa kiểm chứng:** Các model thuộc Phase 2 (`stock_account` FIFO/AVCO, `stock.warehouse.orderpoint`, `stock.move.line` Barcode) phải được kiểm chứng trên source Odoo 19 ở `docs/odoo_research.md` trước khi viết code.
+5. **Nghiệp vụ:** Tuân theo `BR-01` đến `BR-06` trong `docs/business_analysis.md` mục 3.
+   Yêu cầu trái quy tắc thì dừng và hỏi nhóm.
+
+### 2.1. Quy định backend
+* Phiên bản: Odoo 19 Community, Python 3.12 (có sẵn trong image), PostgreSQL 16.
+* Controller chỉ nhận yêu cầu rồi gọi `services/`. Nghiệp vụ không viết trong controller.
+* API dùng `type="jsonrpc"`, `auth="user"`, `POST`. Từ chối tham số lạ.
+* Phản hồi đủ `status`, `data`, `error_code`, `message`, `correlation_id`.
+  Lỗi phải ghi log kèm đúng `correlation_id` đã trả về.
+* Không dùng `sudo()`. Ngoại lệ hiện có: kiểm tra trùng mã vạch trong `product_product.py`.
+  Thêm ngoại lệ mới phải nêu lý do trong PR.
+* Model mới phải có quyền trong `ir.model.access.csv` và record rule nếu dữ liệu theo người dùng hoặc kho.
+
+### 2.2. Quy định giao diện
+* Dùng OWL, QWeb và SCSS của Odoo. Không thêm React, Tailwind, Bootstrap khác hoặc thư viện icon mới.
+* Tìm thành phần có sẵn trước khi viết mới: `WarehousePicker`, `ProductSearch`, `ViewState`
+  trong `static/src/components/`.
+* Gọi máy chủ qua `sgs.call(key, payload)`, không gọi RPC trực tiếp từ màn hình.
+* Mọi class nằm trong `.sgs-workspace`, `.sgs-dashboard` hoặc `.sgs-chat`, không ghi đè giao diện chung của Odoo.
+* Màu dùng biến có sẵn, không tự thêm màu gần giống:
+
+| Mục đích | Màu |
+|---|---|
+| Chính, nút chính | `#087770`, khi rê chuột `#075e59` |
+| Chữ chính, chữ phụ | `#1d3045`, `#596b80` |
+| Nền trang, đường kẻ | `#f3f6fa`, `#e2e7ee` |
+| Thanh bên | `#10283c` |
+| Lỗi, viền focus | `#9e372e`, `#3384b9` |
+
+* Chữ theo font của Odoo, cỡ gốc 14px. Nút và ô nhập cao tối thiểu 40px. Icon dùng Font Awesome có sẵn.
+* Kiểm tra ở các mốc 1190px, 960px và 720px.
+* Có đủ trạng thái đang tải, trống và lỗi. Dùng được bằng bàn phím, nút chỉ có icon phải có `aria-label`.
+* Chữ hiển thị bằng tiếng Việt. Không hiện mã lỗi hoặc traceback cho người dùng.
+* PR đổi giao diện phải kèm ảnh trước và sau.
 
 ---
 
@@ -67,8 +106,9 @@ AI gặp lỗi môi trường phải báo nguyên nhân, không tự đổi cấ
 
 ## 5. Quy trình công việc
 
-Task Jira → Dev tạo issue → Nhánh → PR (`Closes #số`) → Merge `staging`
-→ Issue QA test → Đạt hoặc báo lỗi → Báo nhóm → Người phụ trách đưa lên `main`
+Task Jira → Dev tạo issue → Nhánh → PR (`Closes #số`) → Tạo issue QA test, ghi số vào PR
+→ `sgs-ci` đạt → Merge ngay vào `staging` → Tester test trên `staging`
+→ Đạt hết: kéo Jira sang Done, báo Quang · Có lỗi: dev sửa, tester test lại
 
 ### 5.1. Dev nhận task Jira và tạo issue
 Lúc mới nhận task thì chưa có issue. Dev bắt buộc tạo issue trước khi code:
@@ -89,13 +129,31 @@ Lỗi do tester báo đã có sub-issue thì dùng luôn sub-issue đó, không 
 ### 5.2. Dev tạo nhánh và PR
 * Tách nhánh từ `origin/staging`, đặt tên `issue-<số>-<tên-ngắn>`. Không sửa trên nhánh chung.
 * PR vào `staging`, ghi `Closes #<số>`, thay đổi chính, cách thử và kết quả kiểm tra.
-* Chỉ merge vào `staging` khi `sgs-ci` đạt. Việc đưa lên `main` theo mục 5.7.
+* Merge vào `staging` ngay khi `sgs-ci` đạt **và** PR có dòng `QA test:` hợp lệ theo mục 5.3.
+  Không chờ kết quả QA test. Việc đưa lên `main` theo mục 5.7.
 * Không ghi đè tài liệu của vai trò khác khi chưa thống nhất. Giữ nhất quán mã
   `MVP-*`, `FR-*`, `TC-SGS-*` giữa `srs.md`, `architecture.md`, `tester.md`.
 
-### 5.3. Dev tạo issue QA test sau khi merge
-Tiêu đề: `[QA Test] <tên tính năng>`. Assignee: tester. Nội dung bắt buộc:
-* Link issue, link PR và commit trên `staging` cần kiểm tra.
+### 5.3. Dev tạo issue QA test trước khi merge, tester test sau khi merge (bắt buộc)
+* Áp dụng cho mọi PR thêm tính năng, sửa lỗi hoặc đổi hành vi, giao diện, quyền, dữ liệu.
+* Được gom nhiều tính năng vào một issue QA test đang mở. Mỗi PR phải có mục kiểm tra riêng trong đó.
+* Trong PR ghi đúng một dòng:
+  - `QA test: #<số>`. Không dùng `Closes` với issue này, vì GitHub sẽ tự đóng nó khi merge.
+  - `QA test: không cần - <lý do>`, chỉ khi PR chỉ đổi tài liệu, test hoặc CI.
+* Điều kiện merge vào `staging` là **đã có** issue QA test, không chờ test xong.
+* Merge xong, dev ghi vào issue QA test: commit `staging` và nơi test (máy local đã cập nhật,
+  hoặc trang staging sau khi deploy), rồi báo tester.
+* Sửa lỗi từ sub-issue của tester thì dùng lại issue QA test cũ.
+* **Chỉ kéo task Jira sang Done khi QA test đạt hết:** mọi mục của task đó đã `[x]` và mọi
+  sub-issue lỗi liên quan đã đóng. Đây là yêu cầu tối thiểu. Chưa đạt thì để In Review.
+
+Tiêu đề phải đúng mẫu để tìm kiếm được:
+* Một task: `[QA Test] [SGS-<số>] <tên tính năng>`.
+* Gom nhiều task: `[QA Test] [SGS-<số>] [SGS-<số>] <tên đợt>`. Thêm task thì cập nhật tiêu đề.
+* Không có task Jira: `[QA Test] [NO-JIRA] <tên thay đổi>`.
+
+Assignee: tester. Nội dung bắt buộc:
+* Link issue, link PR. Commit trên `staging` được bổ sung sau khi merge.
 * Tính năng dùng để làm gì, ai dùng, thay đổi gì so với trước.
 * Cách mở: màn hình, tài khoản và quyền, kho, dữ liệu mẫu.
 * Danh sách mục kiểm tra. Mỗi mục có điều kiện ban đầu, từng bước và kết quả
@@ -138,22 +196,10 @@ thỉnh thoảng phải ghi rõ tỷ lệ và điều kiện từng lần.
 5. Chỉ đóng issue QA test khi mọi mục đã `[x]` và mọi sub-issue đã đóng.
 
 ### 5.7. Đưa `staging` lên `main`
-`main` là bản ổn định. Thành viên và AI không tự mở PR vào `main`, không tự merge
-và không đẩy thẳng lên `main`.
+`main` là bản ổn định. Thành viên và AI không tự mở PR, không tự merge và không đẩy thẳng lên `main`.
 
-1. Người đề nghị báo vào nhóm: commit `staging`, danh sách tính năng và lỗi đã sửa,
-   link issue QA test, kết quả `sgs-ci`, thay đổi cấu hình hoặc dữ liệu, rủi ro còn lại.
-2. Nhóm thống nhất và chỉ định người phụ trách.
-3. Người phụ trách kiểm tra:
-   - [ ] Các issue QA test trong đợt này đã đóng.
-   - [ ] Không còn lỗi Critical hoặc High đang mở.
-   - [ ] `sgs-ci` đạt trên đúng commit sẽ đưa lên.
-   - [ ] Có cách quay lại nếu phát sinh sự cố.
-4. Chỉ người phụ trách mở PR `staging` → `main`. Cần ít nhất một thành viên khác
-   duyệt rồi người phụ trách mới merge.
-5. Merge xong, người phụ trách báo nhóm commit mới và kết quả kiểm tra lại.
-
-Lỗi khẩn cấp trên `main` cũng phải báo nhóm trước, không được bỏ qua bước này.
+Khi QA test đã đạt, báo Quang (`domanhquang2006-ops`) kèm link issue QA test và commit `staging`.
+Quang kiểm tra lại, quyết định và thực hiện việc đưa lên `main`. Lỗi khẩn cấp cũng báo Quang trước.
 
 ## 6. Kiểm tra trước khi mở PR
 * Chạy từ thư mục gốc: `python scripts/ci/validate.py`.
@@ -173,6 +219,9 @@ AI phải:
 3. Chạy kiểm tra và báo kết quả thật. Phân biệt "đã xác minh" với "giả thuyết".
 4. Không ghi Pass cho mục chưa có người hoặc công cụ chạy thật.
 5. Không đưa khóa, mật khẩu, dữ liệu riêng vào prompt, issue, PR. Repo là công khai.
+6. Trước khi mở hoặc merge PR: kiểm tra dòng `QA test:`. Nếu thiếu, soạn issue QA test theo
+   mục 5.3, đưa dev duyệt rồi mới tiếp tục. Không merge và không báo "xong" khi còn thiếu.
+7. Báo cáo cuối phải ghi số issue QA test, hoặc lý do không cần.
 
 Câu lệnh mẫu:
 * Tạo issue: "Đọc AGENTS.md. Đây là task Jira SGS-<số>: <dán nội dung>.
