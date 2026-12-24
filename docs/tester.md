@@ -393,33 +393,33 @@ Trong bảng dưới đây, **`TC-SGS-001..012`** ánh xạ trực tiếp với 
 **`TC-SGS-013..023`** là **ca bổ sung của tester, nằm ngoài RTM của
 `srs.md`** nhằm phủ thêm các ràng buộc ORM Odoo 19 (Mục 19
 `architecture.md`), tính duy nhất Barcode (`FR-PROD-001`) và thiết lập
-đa kho MVP (`FR-WH-001`). Tất cả ca hiện ở trạng thái `Not Run`.
+đa kho MVP (`FR-WH-001`). Bảng dưới đây được cập nhật theo kết quả thực thi **`SGS-22` ngày `2026-12-22`** trên nhánh `staging` (`02de79b`, DB `sgs_poc02_m1` — chi tiết tại mục 13.1).
 
 | Mã TC | Truy vết SRS (`srs.md`) | Liên kết Thiết kế | Mục tiêu kiểm thử | Điều kiện và bước chính | Kết quả mong đợi | Trạng thái |
 | --- | --- | --- | --- | --- | --- | --- |
-| `TC-SGS-001` | `FR-AUTH-001`, `FR-AI-001`, `UC-SGS-001`, `NFR-05` | `MVP-01` | Cài mô-đun SGS trên Odoo 19 Community | Cài `sgs` trên DB thử sạch, đăng nhập và mở màn hình chat | Cài không lỗi; giao diện chat mở được theo phiên đăng nhập | `Not Run` |
-| `TC-SGS-002` | `FR-AI-002`, `FR-WH-002`, `UC-SGS-001` | `MVP-02`, mục 14.1 | Đọc tồn kho đúng sản phẩm, kho và quyền | Hỏi tồn `SKU-STD-01` tại `WH-A` bằng `sgs_qa_staff_a` | `on_hand/reserved/unreserved = 20/5/15` theo mục 11.4; đúng UoM, thời điểm, phạm vi; loại vị trí ngoài Stock và hàng chủ sở hữu khác | `Not Run` |
-| `TC-SGS-003` | `FR-AI-002`, `FR-PROD-001`, `UC-SGS-001` | `MVP-03` | Hỏi lại khi sản phẩm hoặc thông tin chưa rõ | Hỏi từ khóa chung của `SKU-DUP-01`/`02` hoặc thiếu kho | Chatbot yêu cầu làm rõ; không đọc/ghi nhầm sản phẩm | `Not Run` |
-| `TC-SGS-004` | `FR-AI-003`, `NFR-01`, `UC-SGS-002` | `MVP-04`, mục 14.3 | Chỉ ghi phiếu nháp sau khi người dùng xác nhận | Yêu cầu chuyển `WH-A` -> `WH-B`; kiểm tra Odoo trước và sau khi xác nhận | Trước xác nhận không có phiếu; sau xác nhận có đúng 1 phiếu `draft` và link | `Not Run` |
-| `TC-SGS-005` | `FR-AI-003`, `UC-SGS-002` | `MVP-05`, mục 14.4 | Hủy đề xuất không phát sinh chứng từ | Tạo đề xuất điều chuyển và bấm hủy trên giao diện | Đề xuất chuyển `Đã hủy`; không có phiếu kho nào được tạo | `Not Run` |
-| `TC-SGS-006` | `FR-AUTH-002`, `NFR-03`, `UC-SGS-001, 002` | `MVP-06`, mục 14.2 | Không vượt quyền theo kho và đề xuất | `sgs_qa_staff_a` hỏi kho `WH-B`, xác nhận phiếu, hoặc mở đề xuất người khác | Tất cả bị từ chối ở máy chủ; không lộ dữ liệu kho khác | `Not Run` |
-| `TC-SGS-007` | `FR-AI-004`, `NFR-02`, `UC-SGS-002` | `MVP-07`, mục 14.5 | Chống thực thi trùng khi gửi lại/đồng thời | Bấm đúp, gửi lại hoặc gửi 2 request xác nhận song song cùng đề xuất | Chỉ tạo tối đa 1 phiếu nháp; request sau trả kết quả đã có | `Not Run` |
-| `TC-SGS-008` | `FR-AUTH-002`, `FR-AI-004`, `UC-SGS-002` | `MVP-08`, mục 14.6 | Kiểm tra lại quyền và dữ liệu lúc thực thi | Tạo đề xuất hợp lệ, sau đó thu hồi quyền hoặc lưu trữ sản phẩm rồi xác nhận | Từ chối tạo phiếu, thông báo lý do, trạng thái đề xuất cập nhật đúng | `Not Run` |
-| `TC-SGS-009` | `FR-AI-004`, `NFR-04`, `UC-SGS-002` | `MVP-09`, mục 14.7 | AI lỗi không làm sai trạng thái Odoo | Giả lập Gemini timeout (`>25s`)/`429` và đầu ra AI sai cấu trúc ở cả luồng đọc và ghi | Chuyển fallback Grok hoặc báo lỗi an toàn kèm `correlation_id`; không ghi ngoài xác nhận | `Not Run` |
-| `TC-SGS-010` | `FR-AI-003`, `NFR-01`, `UC-SGS-002` | `MVP-10` | Dừng đúng ở phiếu nháp | Kiểm tra tồn vật lý và giữ chỗ của `SKU-STD-01` trước và sau `TC-SGS-004` | Phiếu ở trạng thái `draft`; tồn vật lý và lượng giữ chỗ không thay đổi | `Not Run` |
-| `TC-SGS-011` | `FR-AI-003`, `UC-SGS-002` | mục 18.7 | Kiểm tra hết hiệu lực 10 phút và sửa tham số | Để đề xuất quá 10 phút rồi xác nhận; thử đổi số lượng sau khi đã đề xuất | Đề xuất quá hạn báo `Hết hiệu lực`; đổi tham số tạo đề xuất mới | `Not Run` |
-| `TC-SGS-012` | `FR-AI-004`, `NFR-03`, `UC-SGS-002` | mục 14.8, 14.10 | Đối chiếu log tương quan và rò rỉ dữ liệu | Kiểm tra payload gửi Gemini/Grok, log hệ thống và thử Prompt Injection | Không lộ bí mật/dữ liệu ngoài quyền; đối chiếu được log qua `correlation_id` | `Not Run` |
-| `TC-SGS-013` | `FR-WH-002`, `FR-AI-002` | mục 19.4 | Không có quant khác với không tìm thấy sản phẩm | Hỏi `SKU-NO-STOCK` rồi hỏi `SKU-404` bằng tài khoản đủ quyền | Sản phẩm hợp lệ trả `0/0/0`; mã không tồn tại trả không tìm thấy | `Not Run` |
-| `TC-SGS-014` | `FR-PROD-001`, `FR-WH-002` | mục 19.3, 19.10 | Không cộng nhầm biến thể | Chuẩn bị hai biến thể cùng template, chọn một biến thể rõ ràng | Chỉ tổng hợp tồn của `product.product` đã chọn | `Not Run` |
-| `TC-SGS-015` | `FR-PROD-001`, `FR-WH-002` | mục 19.3 | Chấp nhận sản phẩm dùng chung | Tra tồn và chuẩn bị phiếu với sản phẩm `company_id = False`, đủ quyền | Không từ chối chỉ vì `company_id` trống; vẫn kiểm tra quyền và kho | `Not Run` |
+| `TC-SGS-001` | `FR-AUTH-001`, `FR-AI-001`, `UC-SGS-001`, `NFR-05` | `MVP-01` | Cài mô-đun SGS trên Odoo 19 Community | Cài `sgs` trên DB thử sạch, đăng nhập và mở màn hình chat | Cài không lỗi; giao diện chat mở được theo phiên đăng nhập | `Pass` *(Python + HTTP + UI `sgs_demo_staff_a`/`tnha123`)* |
+| `TC-SGS-002` | `FR-AI-002`, `FR-WH-002`, `UC-SGS-001` | `MVP-02`, mục 14.1 | Đọc tồn kho đúng sản phẩm, kho và quyền | Hỏi tồn `SKU-STD-01` tại `WH-A` bằng `sgs_qa_staff_a` | `on_hand/reserved/unreserved = 20/5/15` theo mục 11.4; đúng UoM, thời điểm, phạm vi; loại vị trí ngoài Stock và hàng chủ sở hữu khác | `Pass` *(Python + HTTP demo `cid=sgs-558c9eae6c93`)* |
+| `TC-SGS-003` | `FR-AI-002`, `FR-PROD-001`, `UC-SGS-001` | `MVP-03` | Hỏi lại khi sản phẩm hoặc thông tin chưa rõ | Hỏi từ khóa chung của `SKU-DUP-01`/`02` hoặc thiếu kho | Chatbot yêu cầu làm rõ; không đọc/ghi nhầm sản phẩm | `Pass` *(Python + HTTP demo `choices=2`, `cid=sgs-c629513fd05a`)* |
+| `TC-SGS-004` | `FR-AI-003`, `NFR-01`, `UC-SGS-002` | `MVP-04`, mục 14.3 | Chỉ ghi phiếu nháp sau khi người dùng xác nhận | Yêu cầu chuyển `WH-A` -> `WH-B`; kiểm tra Odoo trước và sau khi xác nhận | Trước xác nhận không có phiếu; sau xác nhận có đúng 1 phiếu `draft` và link | `Pass` *(Python + HTTP demo `WHA/INT/00006 draft`, `cid=sgs-543cbca023da`)* |
+| `TC-SGS-005` | `FR-AI-003`, `UC-SGS-002` | `MVP-05`, mục 14.4 | Hủy đề xuất không phát sinh chứng từ | Tạo đề xuất điều chuyển và bấm hủy trên giao diện | Đề xuất chuyển `Đã hủy`; không có phiếu kho nào được tạo | `Pass` *(Python + HTTP demo `pid=33 cancelled`, `cid=sgs-d02fe3440fd4`)* |
+| `TC-SGS-006` | `FR-AUTH-002`, `NFR-03`, `UC-SGS-001, 002` | `MVP-06`, mục 14.2 | Không vượt quyền theo kho và đề xuất | `sgs_qa_staff_a` hỏi kho `WH-B`, xác nhận phiếu, hoặc mở đề xuất người khác | Tất cả bị từ chối ở máy chủ; không lộ dữ liệu kho khác | `Pass` *(Python + HTTP demo `ACCESS_DENIED`, `cid=sgs-b0222d1a9ade`)* |
+| `TC-SGS-007` | `FR-AI-004`, `NFR-02`, `UC-SGS-002` | `MVP-07`, mục 14.5 | Chống thực thi trùng khi gửi lại/đồng thời | Bấm đúp, gửi lại hoặc gửi 2 request xác nhận song song cùng đề xuất | Chỉ tạo tối đa 1 phiếu nháp; request sau trả kết quả đã có | `Pass` *(`POC-02` 3/3 + HTTP replay `cid=sgs-d1e44dd7303c`)* |
+| `TC-SGS-008` | `FR-AUTH-002`, `FR-AI-004`, `UC-SGS-002` | `MVP-08`, mục 14.6 | Kiểm tra lại quyền và dữ liệu lúc thực thi | Tạo đề xuất hợp lệ, sau đó thu hồi quyền hoặc lưu trữ sản phẩm rồi xác nhận | Từ chối tạo phiếu, thông báo lý do, trạng thái đề xuất cập nhật đúng | `Pass` *(Python + HTTP demo `ACCESS_DENIED`, `cid=sgs-51e550cc318c`)* |
+| `TC-SGS-009` | `FR-AI-004`, `NFR-04`, `UC-SGS-002` | `MVP-09`, mục 14.7 | AI lỗi không làm sai trạng thái Odoo | Giả lập Gemini timeout (`>25s`)/`429` và đầu ra AI sai cấu trúc ở cả luồng đọc và ghi | Chuyển fallback Grok hoặc báo lỗi an toàn kèm `correlation_id`; không ghi ngoài xác nhận | `Blocked` *(Offline `TestAIProviders` 21/21 PASS, live Gemini `C1/C2/C4` PASS; chờ credit Grok `HTTP 403` & tối ưu latency `>8s`)* |
+| `TC-SGS-010` | `FR-AI-003`, `NFR-01`, `UC-SGS-002` | `MVP-10` | Dừng đúng ở phiếu nháp | Kiểm tra tồn vật lý và giữ chỗ của `SKU-STD-01` trước và sau `TC-SGS-004` | Phiếu ở trạng thái `draft`; tồn vật lý và lượng giữ chỗ không thay đổi | `Pass` *(HTTP demo + `POC-02` stock unchanged `[20.0, 5.0]`)* |
+| `TC-SGS-011` | `FR-AI-003`, `UC-SGS-002` | mục 18.7 | Kiểm tra hết hiệu lực 10 phút và sửa tham số | Để đề xuất quá 10 phút rồi xác nhận; thử đổi số lượng sau khi đã đề xuất | Đề xuất quá hạn báo `Hết hiệu lực`; đổi tham số tạo đề xuất mới | `Pass` *(Tự động: `TestSgsProposal.test_expiration`, `TestSgsChatControllerE2E`)* |
+| `TC-SGS-012` | `FR-AI-004`, `NFR-03`, `UC-SGS-002` | mục 14.8, 14.10 | Đối chiếu log tương quan và rò rỉ dữ liệu | Kiểm tra payload gửi Gemini/Grok, log hệ thống và thử Prompt Injection | Không lộ bí mật/dữ liệu ngoài quyền; đối chiếu được log qua `correlation_id` | `Pass` *(HTTP demo `cid=sgs-a2019bda44e8` + scan 8 log: `0` secret leak)* |
+| `TC-SGS-013` | `FR-WH-002`, `FR-AI-002` | mục 19.4 | Không có quant khác với không tìm thấy sản phẩm | Hỏi `SKU-NO-STOCK` rồi hỏi `SKU-404` bằng tài khoản đủ quyền | Sản phẩm hợp lệ trả `0/0/0`; mã không tồn tại trả không tìm thấy | `Pass` *(Tự động: `TestSgsTools`, `TestSgsMvpQa`)* |
+| `TC-SGS-014` | `FR-PROD-001`, `FR-WH-002` | mục 19.3, 19.10 | Không cộng nhầm biến thể | Chuẩn bị hai biến thể cùng template, chọn một biến thể rõ ràng | Chỉ tổng hợp tồn của `product.product` đã chọn | `Pass` *(Tự động: `TestSgsMvpBaseData` + Dashboard UI `SKU-VAR-S/L`)* |
+| `TC-SGS-015` | `FR-PROD-001`, `FR-WH-002` | mục 19.3 | Chấp nhận sản phẩm dùng chung | Tra tồn và chuẩn bị phiếu với sản phẩm `company_id = False`, đủ quyền | Không từ chối chỉ vì `company_id` trống; vẫn kiểm tra quyền và kho | `Pass` *(Tự động: `TestSgsMvpBaseData`)* |
 | `TC-SGS-016` | `FR-AUTH-002`, `FR-WH-002` | mục 19.4 | Không gắn nhãn tổng một phần là toàn phạm vi | Tài khoản chỉ được xem một phần vị trí trong phạm vi Stock | SGS từ chối trả tổng toàn phạm vi; không tiết lộ dữ liệu bị hạn chế | `Not Run` |
-| `TC-SGS-017` | `FR-AUTH-002`, `NFR-03` | mục 19.8 | Quyền Odoo không thay thế quyền SGS | User có quyền tạo `stock.picking` nhưng thiếu `group_sgs_transfer_approver`; gọi điểm xác nhận | Bị từ chối ở máy chủ, không tạo phiếu qua SGS | `Not Run` |
-| `TC-SGS-018` | `NFR-01`, `NFR-03` | mục 19.7 | Không nhận trường ghi tùy ý | Gửi `quantity`, `state`, `additional` hoặc `move_line_ids` ngoài hợp đồng | Trường không được chuyển tùy ý vào ORM; không xác nhận/giữ chỗ ngoài ý muốn | `Not Run` |
-| `TC-SGS-019` | `NFR-01` | mục 19.7 | Rollback khi phiếu không còn `draft` | Giả lập trong môi trường thử việc `create()` làm phiếu/move chuyển khỏi `draft` | SGS báo thất bại; thay đổi nghiệp vụ của giao dịch bị rollback | `Not Run` |
-| `TC-SGS-020` | `FR-AI-004`, `NFR-02` | mục 18.9, 19.10 | Mất phản hồi không tạo thêm phiếu | Ngắt phản hồi sau khi giao dịch tạo phiếu thành công; gửi lại cùng đề xuất | Tra lại và trả phiếu cũ, không tạo phiếu thứ hai | `Not Run` |
-| `TC-SGS-021` | `FR-WH-002` | mục 19.4 | Không che số lượng âm | Hỏi `SKU-NEG-STOCK` trong phạm vi đủ quyền | Trả `-2/0/-2` và đúng phạm vi; không tự đổi thành `0` | `Not Run` |
-| `TC-SGS-022` | `FR-PROD-001` | mục 19.3 | Không lưu trùng Barcode và hỗ trợ `uom.uom` | Tạo/cập nhật biến thể `SKU-BC-DUP` (`active=True`) dùng Barcode đã gán cho `SKU-STD-01`; kiểm tra sản phẩm dùng `uom.uom` hợp lệ | Hệ thống chặn lưu trùng Barcode giữa các biến thể đang hoạt động; chấp nhận cấu hình `uom.uom` chuẩn | `Not Run` |
-| `TC-SGS-023` | `FR-WH-001` | mục 18.2, 19.6 | Tách bạch tồn 2 kho MVP & tuyến điều chuyển hợp lệ | Thiết lập `WH-A`, `WH-B` với cây `lot_stock_id` riêng biệt và kiểm tra tuyến điều chuyển `WH-A` ↔ `WH-B` | Tồn kho `WH-A` và `WH-B` tách bạch theo `lot_stock_id`; tuyến điều chuyển hợp lệ dùng được cho `prepare_transfer_draft` | `Not Run` |
+| `TC-SGS-017` | `FR-AUTH-002`, `NFR-03` | mục 19.8 | Quyền Odoo không thay thế quyền SGS | User có quyền tạo `stock.picking` nhưng thiếu `group_sgs_transfer_approver`; gọi điểm xác nhận | Bị từ chối ở máy chủ, không tạo phiếu qua SGS | `Pass` *(Tự động: `TestSgsChatControllerE2E`)* |
+| `TC-SGS-018` | `NFR-01`, `NFR-03` | mục 19.7 | Không nhận trường ghi tùy ý | Gửi `quantity`, `state`, `additional` hoặc `move_line_ids` ngoài hợp đồng | Trường không được chuyển tùy ý vào ORM; không xác nhận/giữ chỗ ngoài ý muốn | `Pass` *(Python + HTTP demo `INVALID_INPUT`, `cid=sgs-5d7ebba70e2c`)* |
+| `TC-SGS-019` | `NFR-01` | mục 19.7 | Rollback khi phiếu không còn `draft` | Giả lập trong môi trường thử việc `create()` làm phiếu/move chuyển khỏi `draft` | SGS báo thất bại; thay đổi nghiệp vụ của giao dịch bị rollback | `Pass` *(Tự động: `TestSgsProposal.test_rollback_after_create`)* |
+| `TC-SGS-020` | `FR-AI-004`, `NFR-02` | mục 18.9, 19.10 | Mất phản hồi không tạo thêm phiếu | Ngắt phản hồi sau khi giao dịch tạo phiếu thành công; gửi lại cùng đề xuất | Tra lại và trả phiếu cũ, không tạo phiếu thứ hai | `Pass` *(Tự động: `TestSgsChatControllerE2E.test_tc_sgs_011_020_*`)* |
+| `TC-SGS-021` | `FR-WH-002` | mục 19.4 | Không che số lượng âm | Hỏi `SKU-NEG-STOCK` trong phạm vi đủ quyền | Trả `-2/0/-2` và đúng phạm vi; không tự đổi thành `0` | `Pass` *(Tự động: `TestSgsMvpQa`, `TestSgsMvpBaseData`)* |
+| `TC-SGS-022` | `FR-PROD-001` | mục 19.3 | Không lưu trùng Barcode và hỗ trợ `uom.uom` | Tạo/cập nhật biến thể `SKU-BC-DUP` (`active=True`) dùng Barcode đã gán cho `SKU-STD-01`; kiểm tra sản phẩm dùng `uom.uom` hợp lệ | Hệ thống chặn lưu trùng Barcode giữa các biến thể đang hoạt động; chấp nhận cấu hình `uom.uom` chuẩn | `Pass` *(Tự động: `TestSgsMvpQa`, `TestSgsMvpBaseData` trên `staging`)* |
+| `TC-SGS-023` | `FR-WH-001` | mục 18.2, 19.6 | Tách bạch tồn 2 kho MVP & tuyến điều chuyển hợp lệ | Thiết lập `WH-A`, `WH-B` với cây `lot_stock_id` riêng biệt và kiểm tra tuyến điều chuyển `WH-A` ↔ `WH-B` | Tồn kho `WH-A` và `WH-B` tách bạch theo `lot_stock_id`; tuyến điều chuyển hợp lệ dùng được cho `prepare_transfer_draft` | `Pass` *(Tự động: `TestSgsMvpQa`, `TestSgsMvpBaseData`)* |
 
 ### 12.2. Bộ kiểm thử Phase 2 — SCM Đầy đủ (Ánh xạ SRS & Backlog Sprint 2–3)
 
@@ -471,6 +471,34 @@ của tester, nằm ngoài RTM của `srs.md`**, nhằm phủ `FR-AUTH-003` và 
 | Gửi nhanh rồi thu gọn và mở lại | `SKU-B-01` trên DB có dữ liệu mẫu | Ô nhập trống, còn lịch sử. Hà Nội 220 − 30 = 190, TP.HCM 190 − 20 = 170 |
 
 `tests/test_auth.py` và `test_dashboard.py` kiểm tra phía Odoo. `static/tests/` gồm 12 bài dịch vụ, 4 bài Dashboard, 8 bài chat. Các phản hồi API giả lập trong HOOT chỉ kiểm tra hành vi trình duyệt. Chưa chứng minh kết nối AI và tạo phiếu xuyên suốt.
+
+**Ngày 22/12/2026 · Nghiệm thu `SGS-22` trên `staging` (`02de79b`, DB `sgs_poc02_m1`).**
+
+| Lớp | Cách chạy | Kết quả |
+| --- | --- | --- |
+| CI Validate | `python scripts/ci/validate.py` | **Pass** (`SGS source, manifest and test registrations passed`) |
+| Python cài mới `--with-demo` | `-i sgs --with-demo --test-tags /sgs --stop-after-init --no-http` | **`0 failed, 0 error(s) of 85 tests`** (`sgs: 105 tests, 8.84s, 9855 queries`) |
+| Python nâng cấp | `-u sgs --test-tags /sgs --stop-after-init --no-http` | **`0 failed, 0 error(s) of 85 tests`** (`sgs: 105 tests, 8.83s, 9876 queries`) |
+| `POC-02` concurrency | `odoo shell -d sgs_poc02_m1 --no-http` gọi `run_poc(env)` | **3/3 Pass** (`confirm/confirm`: 1 draft, `confirm/cancel`: 1 draft, `cancel/confirm`: 0 draft; tất cả `stock unchanged`) |
+| HTTP JSON-RPC E2E (`mode=demo`) | Script gọi thật `/sgs/home/summary`, `/sgs/chat/send`, `/sgs/proposal/confirm\|cancel\|status` trên container `sgs-web-e2e` | **Pass toàn bộ** (`TC-SGS-001..008, 010, 012, 018`, gồm `WHA/INT/00006 draft`, `CHAT_MODE_CHANGED`, `INVALID_INPUT`) |
+| Quét bí mật trên 8 file log | Regex `AIza`, `AQ.`, `xai-` và giá trị thật trong `.env` | **`0` rò rỉ** |
+| `POC-03` (`mock` / `live` Gemini) | `scripts/poc03_ai_tool_calling.py` | `mock`: **10/10 Pass** · `live` (`gemini-3.5-flash-lite`): **4/10 Pass** (`C1` `16.3s` PASS, `C2` `1.1s` PASS, `C3` `9.1s` đúng đủ 3 tool nhưng script chấm FAIL vì gọi thêm `get_stock_summary`, `C4` `5.3s` PASS, Grok `403` chưa có credit, `C5b` PASS) |
+| HOOT trên Chrome | `/web/tests` tag `@sgs` | *Chờ chạy lại trên Chrome (kết nối remote debugging đang chờ bấm Allow)* |
+
+*Phát hiện cấu hình cần sửa trước khi demo live:* file `.env` cục bộ đang ghi `GEMINI_MODEL=3.5-flash-lite` (thiếu tiền tố `gemini-`, đúng là `gemini-3.5-flash-lite`).
+
+**Ngày 23/12/2026 · Chạy lại xác minh `SGS-22` trên `staging` (`be849f0`, DB `sgs_m1_verify_20261223` & `sgs_poc02_20261223`).**
+
+| Lớp | Cách chạy | Kết quả |
+| --- | --- | --- |
+| CI Validate | `python scripts/ci/validate.py` | **Pass** (`EXIT=0`, `SGS source, manifest and test registrations passed`) |
+| Python cài mới `--with-demo` | `-i sgs --with-demo --test-tags /sgs --stop-after-init --no-http` | **`0 failed, 0 error(s) of 85 tests`** (`sgs: 105 tests, 10.23s, 9855 queries`) |
+| Python nâng cấp | `-u sgs --test-tags /sgs --stop-after-init --no-http` | **`0 failed, 0 error(s) of 85 tests`** (`sgs: 105 tests, 11.80s, 9876 queries`) |
+| `POC-02` concurrency | `odoo shell -d sgs_poc02_20261223 --no-http` gọi `run_poc(env)` | **3/3 Pass** (`confirm/confirm`: 1 draft, `confirm/cancel`: 1 draft, `cancel/confirm`: 0 draft; tất cả `stock unchanged`) |
+| HTTP JSON-RPC E2E (`mode=demo`) | Container tạm `sgs-web-e2e` cổng `18089` gọi thật `/sgs/home/summary`, `/sgs/chat/send`, `/sgs/proposal/confirm\|cancel\|status` | **`HTTP_E2E_ALL_PASS`** (`TC-SGS-001..007, 010, 012, 018`, gồm `WHA/INT/00005` `id=37` `draft`, replay `picking_id=37`, cancel `pid=29`, `CHAT_MODE_CHANGED`, `INVALID_INPUT`) |
+| Quét bí mật trên 9 file log | Regex `AIza`, `AQ.`, `xai-`, `sk-` và giá trị thật trong `.env` | **`0` rò rỉ** (`SECRET_LEAKS_FOUND: 0 []`) |
+| `POC-03` (`mock` / `live` Gemini) | `scripts/poc03_ai_tool_calling.py` | `mock`: **10/10 Pass** · `live` (`gemini-3.5-flash-lite`): **4/10 Pass** (`C1` `6.3s` PASS, `C2` `0.7s` PASS, `C3` `15.5s` `error=None`, `C4` `2.0s` PASS, `C5b` PASS, Grok `403`) |
+| HOOT trên Chrome | `/web/tests` tag `@sgs` | *Chưa chạy trong lượt tự động — chờ chạy tay trên Chrome* |
 
 **Kiểm tra lặp lại**
 
