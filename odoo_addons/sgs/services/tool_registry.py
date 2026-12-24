@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from odoo.exceptions import AccessError, ValidationError
 
 from .chat_orchestrator import (
-    MAX_FIND_LIMIT, SgsContractError, _validate_tool_arguments, make_envelope,
+    MAX_FIND_LIMIT, SgsContractError, _new_correlation_id, _validate_tool_arguments, make_envelope,
 )
 from .inventory_service import product_domain, warehouse_totals
 from .transfer_service import prepare_transfer_draft
@@ -75,3 +75,24 @@ def execute_tool(env, tool_name, clean_args, *, correlation_id):
     except (OverflowError, ValidationError):
         code = "INVALID_INPUT"
     return make_envelope("error", error_code=code, message=env._("Tool request rejected."), correlation_id=correlation_id)
+
+
+def find_products(env, query, limit=None, *, correlation_id=None):
+    """Public SGS-19 entrypoint for finding active storable products in env.user scope."""
+    args = {"query": query}
+    if limit is not None:
+        args["limit"] = limit
+    return execute_tool(env, "find_products", args, correlation_id=correlation_id or _new_correlation_id())
+
+
+def get_stock_summary(env, product_id, warehouse_id, *, correlation_id=None):
+    """Public SGS-19 entrypoint for reading warehouse stock totals in env.user scope."""
+    return execute_tool(
+        env,
+        "get_stock_summary",
+        {"product_id": product_id, "warehouse_id": warehouse_id},
+        correlation_id=correlation_id or _new_correlation_id(),
+    )
+
+
+__all__ = ("execute_tool", "find_products", "get_stock_summary")

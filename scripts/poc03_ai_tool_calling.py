@@ -259,7 +259,10 @@ def _run_case_with_adapter(ai_mod, case_id: str, prompt: str, allowed_tools: lis
         pt_args = last_args.get("prepare_transfer_draft", {})
         passed = (
             error_code is None
-            and tools_called[:2] == ["find_products", "prepare_transfer_draft"]
+            and tools_called in (
+                ["find_products", "prepare_transfer_draft"],
+                ["find_products", "get_stock_summary", "prepare_transfer_draft"],
+            )
             and pt_args.get("product_id") == 101
             and pt_args.get("source_warehouse_id") == 1
             and pt_args.get("destination_warehouse_id") == 2
