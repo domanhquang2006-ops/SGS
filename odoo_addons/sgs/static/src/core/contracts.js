@@ -100,7 +100,21 @@ const CARD_NAMES = ["product_name", "product_uom_name",
 
 function card(data, pending = false) {
     fields(data, [...CARD_IDS, ...CARD_NAMES, "quantity", "action", "expires_at",
-        "confirmation_required", ...(pending ? ["state"] : [])]);
+        "confirmation_required", ...(pending ? ["state"] : [])],
+        ["source_stock", "previous", ...(pending ? ["review_stock"] : [])]);
+    if (data.source_stock !== undefined) {
+        fields(data.source_stock, ["on_hand", "reserved", "shortage"]);
+        const { on_hand, reserved, shortage } = data.source_stock;
+        check([on_hand, reserved, shortage].every(Number.isFinite) && shortage >= 0);
+    }
+    if (data.previous !== undefined) {
+        fields(data.previous, ["picking_id", "picking_name", "picking_state"]);
+        check(isId(data.previous.picking_id) && text(data.previous.picking_name) &&
+            text(data.previous.picking_state));
+    }
+    if (data.review_stock !== undefined) {
+        check(data.review_stock === true && data.source_stock?.shortage > 0);
+    }
     check(CARD_IDS.every((key) => isId(data[key])) && CARD_NAMES.every((key) => text(data[key])));
     check(data.source_warehouse_id !== data.destination_warehouse_id &&
         Number.isFinite(data.quantity) && data.quantity > 0 &&
@@ -132,7 +146,7 @@ function transferData(operation) {
         check(record(data) && isId(data.proposal_id) && data.proposal_id === params.proposal_id);
         const { proposal_id, state } = data;
         if (operation === "confirm") {
-            check(state === "succeeded");
+            check(state === "succeeded" || (state === "pending" && data.review_stock === true));
         } else if (operation === "cancel") {
             check(state === "cancelled");
         }

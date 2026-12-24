@@ -2,7 +2,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from odoo import Command, fields
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import TransactionCase, new_test_user
 
 from ..services import transfer_service as service
@@ -136,3 +136,124 @@ class TestSgsProposal(TransactionCase):
         self.assertEqual(result["error_code"], "BUSINESS_CONDITION_CHANGED")
         self.assertEqual(self.api.browse(pid).state, "failed")
         self.assertEqual(self.picks.search_count([]), before)
+
+    def _receive(self, qty):
+        """Receive actual goods so Odoo can reserve them against waiting moves."""
+        source = self.env.ref("stock.stock_location_suppliers")
+        locations = {"location_id": source.id, "location_dest_id": self.a.lot_stock_id.id}
+        receipt = self.picks.create({
+            **locations, "picking_type_id": self.a.in_type_id.id,
+            "move_ids": [Command.create({
+                **locations, "product_id": self.product.id, "product_uom": self.product.uom_id.id,
+                "product_uom_qty": qty,
+            })],
+        })
+        receipt.action_confirm()
+        receipt.move_ids.quantity = qty
+        receipt.button_validate()
+        self.assertEqual(receipt.state, "done")
+
+    def _draft(self, api=None):
+        if api is None:
+            api = self.api
+        card = service.prepare_transfer_draft(api.env, self.payload, correlation_id="qa")["data"]
+        result = api.sgs_confirm_proposal(card["proposal_id"])
+        self.assertEqual(result["status"], "ok", result)
+        return self.picks.browse(result["data"]["picking_id"])
+
+    def test_repeated_request_and_explicit_additional_transfer(self):
+        """Re-sending chat reuses a pending card or identifies the existing picking."""
+        first = self.propose()
+        self.assertEqual(first, self.propose())
+        picking = self._draft()
+        before = self.picks.search_count([])
+        again = self.prepare()["data"]
+        self.assertEqual(again["previous"]["picking_name"], picking.name)
+        self.assertEqual(again["previous"]["picking_id"], picking.id)
+        self.assertEqual(again["proposal_id"], self.propose())
+        self.assertEqual(self.picks.search_count([]), before)
+        second = self.api.sgs_confirm_proposal(again["proposal_id"])["data"]
+        self.assertNotEqual(picking.id, second["picking_id"])
+        self.assertEqual(self.api.sgs_confirm_proposal(again["proposal_id"])["data"], second)
+        self.assertEqual(self.picks.search_count([]), before + 1)
+        self.assertNotIn("previous", self.prepare(quantity=4)["data"])
+
+    def test_cancelled_picking_and_other_owners_are_not_duplicates(self):
+        """Do not suggest a cancelled picking or another manager's transfer."""
+        picking = self._draft()
+        other = self.api.with_user(self.actors[1])
+        result = service.prepare_transfer_draft(other.env, self.payload, correlation_id="other")
+        self.assertNotIn("previous", result["data"])
+        picking.action_cancel()
+        self.assertNotIn("previous", self.prepare()["data"])
+
+    def test_shortage_rechecked_on_confirmation(self):
+        """Another manager reserves stock while the first card is open."""
+        self._receive(4)
+        card = self.prepare()["data"]
+        self.assertEqual(card["source_stock"]["shortage"], 0)
+        competing = self._draft(self.api.with_user(self.actors[1]))
+        self.assertEqual(self.api.browse(card["proposal_id"]).state, "pending")
+        competing.action_confirm()
+        competing.action_assign()
+        pid = card["proposal_id"]
+        reviewed = self.api.sgs_confirm_proposal(pid)["data"]
+        self.assertEqual(reviewed["state"], "pending")
+        self.assertTrue(reviewed["review_stock"])
+        self.assertEqual(reviewed["source_stock"], {"on_hand": 4, "reserved": 3, "shortage": 2})
+        self.assertFalse(self.api.browse(pid).picking_id)
+        self.assertEqual(self.api.sgs_confirm_proposal(pid)["data"]["picking_state"], "draft")
+
+    def test_wait_for_full_receipt_and_validate_once(self):
+        """Neither zero nor partial availability permits completion before replenishment."""
+        self.a.int_type_id.reservation_method = "at_confirm"
+        self.assertEqual(self.prepare()["data"]["source_stock"]["shortage"], 3)
+        picking = self._draft()
+        self.assertEqual(picking.move_type, "one")
+        with self.assertRaises(UserError):
+            picking.button_validate()
+        picking.action_confirm()
+        self.assertEqual(picking.state, "confirmed")
+        self._receive(2)
+        self.assertEqual(picking.move_ids.quantity, 2)
+        self.assertEqual(picking.state, "confirmed")
+        with self.assertRaises(UserError):
+            picking.with_context(skip_backorder=True).button_validate()
+        self._receive(1)
+        self.assertEqual(picking.state, "assigned")
+        picking.button_validate()
+        self.assertEqual(picking.state, "done")
+        self.assertEqual(service.warehouse_totals(self.api.env, self.b.id, self.product)[self.product.id], [3, 0])
+
+    def test_forced_quantity_cannot_take_reserved_stock(self):
+        """An edited move must not consume another transfer's reservation."""
+        self._receive(3)
+        first = self._draft()
+        second = self._draft(self.api.with_user(self.actors[1]))
+        self.assertNotEqual(first, second)
+        first.action_confirm()
+        first.action_assign()
+        second.action_confirm()
+        second.move_ids.quantity = 3
+        with self.assertRaises(UserError):
+            second.with_context(skip_sanity_check=True, skip_backorder=True).button_validate()
+        self.assertNotEqual(second.state, "done")
+
+    def test_consigned_stock_does_not_release_waiting_transfer(self):
+        """Exclude other owners from both the confirmation card and Odoo reservations."""
+        self.env["stock.quant"].with_context(inventory_mode=True).create({
+            "product_id": self.product.id, "location_id": self.a.lot_stock_id.id,
+            "owner_id": self.actors[1].partner_id.id, "inventory_quantity": 10,
+        }).action_apply_inventory()
+        self.assertEqual(self.prepare()["data"]["source_stock"]["shortage"], 3)
+        picking = self._draft()
+        picking.action_confirm()
+        picking.action_assign()
+        self.assertEqual(picking.state, "confirmed")
+        self.assertFalse(picking.move_line_ids)
+        self._receive(3)
+        picking.action_assign()
+        self.assertEqual(picking.state, "assigned")
+        self.assertFalse(picking.move_line_ids.owner_id)
+        picking.button_validate()
+        self.assertEqual(picking.state, "done")

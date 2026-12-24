@@ -1,10 +1,12 @@
 from math import isfinite
 from uuid import uuid4
 
-from psycopg2.errors import DeadlockDetected, SerializationFailure
+from psycopg2.errors import DeadlockDetected, SerializationFailure, UniqueViolation
 
 from odoo import Command
 from odoo.exceptions import AccessError, UserError, ValidationError
+
+from .inventory_service import warehouse_totals
 
 
 _TRANSFER_FIELDS = frozenset({
@@ -122,6 +124,12 @@ def _check_transfer_route(
     return source_location, destination_location, picking_type
 
 
+def _source_stock(env, warehouse_id, product, quantity):
+    on_hand, held = warehouse_totals(env, warehouse_id, product).get(product.id, (0, 0))
+    shortage = product.uom_id.round(max(0.0, quantity - (on_hand - held)))
+    return {"on_hand": on_hand, "reserved": held, "shortage": shortage}
+
+
 def _prepare_transfer_proposal(env, payload):
     values = _validate_transfer_input(env, payload)
     _check_transfer_route(
@@ -129,21 +137,26 @@ def _prepare_transfer_proposal(env, payload):
         source_warehouse_id=values["source_warehouse_id"],
         destination_warehouse_id=values["destination_warehouse_id"],
     )
-    _check_transfer_product(
+    product = _check_transfer_product(
         env,
         product_id=values["product_id"],
         quantity=values["quantity"],
     )
-    return env["sgs.transfer.proposal"]._sgs_create_proposal(**values)
+    stock = _source_stock(env, values["source_warehouse_id"], product, values["quantity"])
+    proposal = env["sgs.transfer.proposal"]._sgs_create_proposal(
+        **values, shortage=stock["shortage"],
+    )
+    return _build_confirmation_data(proposal, stock)
 
 
-def _build_confirmation_data(proposal):
+def _build_confirmation_data(proposal, stock=None):
     proposal.ensure_one()
     product = proposal.product_id
     unit = proposal.product_uom_id
     source = proposal.source_warehouse_id
     destination = proposal.destination_warehouse_id
-    return {
+    data = {
+        "source_stock": stock or _source_stock(proposal.env, source.id, product, proposal.quantity),
         "proposal_id": proposal.id,
         "product_id": product.id,
         "product_name": product.display_name,
@@ -158,6 +171,15 @@ def _build_confirmation_data(proposal):
         "expires_at": proposal.expires_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "confirmation_required": True,
     }
+    previous = proposal.previous_picking_id
+    if previous:
+        previous.check_access("read")
+        if previous.state != "cancel":
+            data["previous"] = {
+                "picking_id": previous.id, "picking_name": previous.name,
+                "picking_state": previous.state,
+            }
+    return data
 
 
 def prepare_transfer_draft(env, payload, *, correlation_id):
@@ -178,8 +200,12 @@ def prepare_transfer_draft(env, payload, *, correlation_id):
 
     try:
         with env.cr.savepoint():
-            proposal = _prepare_transfer_proposal(env, payload)
-            data = _build_confirmation_data(proposal)
+            data = _prepare_transfer_proposal(env, payload)
+    except UniqueViolation as exc:
+        if exc.diag.constraint_name != "sgs_transfer_proposal_unique_request":
+            raise
+        return reply("error", env._("Đề xuất đang được tạo. Hãy kiểm tra lại."),
+                     error_code="OPERATION_FAILED")
     except AccessError:
         return reply(
             "error", env._("Transfer access denied."),
@@ -213,6 +239,8 @@ def _create_draft(proposal):
     return env["stock.picking"].create({
         **locations,
         "picking_type_id": operation.id,
+        "move_type": "one",
+        "sgs_wait_full": True,
         "origin": f"SGS/{proposal.id}",
         "move_ids": [Command.create({
             **locations,
@@ -267,6 +295,10 @@ def _perform_action(proposal, event):
             plan, "INVALID_PROPOSAL_STATE",
         )
 
+    stock = _source_stock(proposal.env, proposal.source_warehouse_id.id,
+                          proposal.product_id, proposal.quantity)
+    if proposal._sgs_review_shortage(stock["shortage"]):
+        return "REVIEW_STOCK"
     proposal._sgs_transition("processing")
     try:
         with proposal.env.cr.savepoint():
@@ -302,6 +334,11 @@ def execute_proposal(env, event, proposal_id):
                 proposal.source_warehouse_id.id, proposal.destination_warehouse_id.id,
             )
             failure = _perform_action(proposal, event)
+            if failure == "REVIEW_STOCK":
+                data = _proposal_result(proposal)
+                data["review_stock"] = True
+                return {"status": "ok", "data": data, "error_code": None,
+                        "message": env._("Tồn kho đã thay đổi."), "correlation_id": cid}
             if failure:
                 return error(failure)
             data = _proposal_result(proposal)

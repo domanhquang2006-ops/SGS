@@ -24,7 +24,7 @@ function proposalExpired(proposal, now) {
 
 export function pickingState(state) {
     return {
-        draft: _t("Nháp"), waiting: _t("Đang chờ"), confirmed: _t("Đang chờ"),
+        draft: _t("Nháp"), waiting: _t("Chờ thao tác trước"), confirmed: _t("Chờ đủ hàng"),
         assigned: _t("Sẵn sàng"), done: _t("Hoàn tất"), cancel: _t("Đã hủy"),
     }[state || "draft"] || state;
 }
@@ -109,6 +109,13 @@ export class ChatPanel extends Component {
 
     sourceStockInfo(proposal) {
         if (!proposal) return null;
+        if (proposal.source_stock) {
+            const { on_hand, reserved, shortage } = proposal.source_stock;
+            return {
+                hasStock: true, qty: on_hand, held: reserved, available: on_hand - reserved,
+                shortage, pendingOutgoing: null,
+            };
+        }
         const pendingOutgoing = Number.isFinite(proposal.pending_outgoing_qty)
             ? proposal.pending_outgoing_qty
             : null;
@@ -190,5 +197,11 @@ export class ChatPanel extends Component {
     fill(text) {
         this.s.draft = text;
         this.input.el.focus();
+    }
+
+    adjust(entry) {
+        this.s.selection = null;
+        this.fill(entry.request);
+        this.input.el.select();
     }
 }
