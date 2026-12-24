@@ -15,9 +15,13 @@
         <b t-if="page_index === 4 and r.alerts" t-esc="r.alerts"/>
       </button>
     </t>
+    <button t-foreach="shortcuts" t-as="link" t-key="link.id"
+            t-on-click="() => this.menu.selectMenu(link.id)">
+      <i t-att-class="'fa fa-fw fa-' + link.icon"/><t t-esc="link.name"/>
+    </button>
     <div class="sgs-account">
       <button t-on-click="() => this.navigate(6)"><i class="fa fa-user-circle"/>
-        <t t-if="canTransfer">Quản lý kho</t><t t-else="">Tra cứu kho</t>
+        <t t-if="isAdmin">Quản trị viên</t><t t-elif="canTransfer">Quản lý kho</t><t t-else="">Tra cứu kho</t>
       </button>
       <select t-if="otherApps.length" aria-label="Mở ứng dụng Odoo"
               t-on-change="ev => this.menu.selectMenu(+ev.target.value)">

@@ -165,3 +165,21 @@ test("SGS43 - ambiguous SKU cannot enter the composer", async () => {
     expect(app.conversation.draft).toBe("");
     expect(app.selection).toBe(null);
 });
+
+test("SGS menu - sidebar shows only the shortcuts Odoo grants", async () => {
+    const app = await mountDashboard(data);
+    expect(app.shortcuts).toEqual([]);
+    app.menu = {
+        getApps: () => [],
+        getAll: () => [
+            { id: 71, name: "Quản lý người dùng", xmlid: "sgs.menu_users" },
+            { id: 72, name: "Khác", xmlid: "stock.menu_stock_root" },
+        ],
+        selectMenu: id => expect.step("menu " + id),
+    };
+    app.navigate(1);
+    await animationFrame();
+    expect(".sgs-rail .fa-users").toHaveCount(1);
+    app.workspace.el.querySelector(".sgs-rail .fa-users").parentElement.click();
+    expect.verifySteps(["menu 71"]);
+});

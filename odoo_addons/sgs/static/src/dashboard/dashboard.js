@@ -4,6 +4,7 @@ import { Component, onMounted, onPatched, useRef, useState } from "@odoo/owl";
 import { session } from "@web/session";
 import { registry } from "@web/core/registry";
 import { _t } from "@web/core/l10n/translation";
+import { user } from "@web/core/user";
 import { useService } from "@web/core/utils/hooks";
 import { dashboardSummary } from "../core/contracts";
 import { registerFeature } from "../core/feature_registry";
@@ -28,6 +29,7 @@ export class Dashboard extends Component {
         this.conversation = useState(this.chat.state);
         this.menu = this.env.services.menu;
         this.canTransfer = session.sgs_can_transfer === true;
+        this.isAdmin = user.isAdmin;
         this.demo = CHAT_MODE === "demo";
         this.pages = [
             [_t("Tổng quan"), "th-large"], [_t("Tồn kho"), "archive"],
@@ -75,6 +77,13 @@ export class Dashboard extends Component {
     get otherApps() {
         return (this.menu?.getApps() || []).filter(app =>
             app.actionID && app.xmlid !== "sgs.menu_sgs_root" && app.name !== "SGS");
+    }
+
+    // Odoo only returns menus the user may open, so access is not decided here.
+    get shortcuts() {
+        const icons = { "sgs.menu_transfers": "file-text-o", "sgs.menu_users": "users" };
+        return (this.menu?.getAll() || []).filter(menu => icons[menu.xmlid])
+            .map(({ id, name, xmlid }) => ({ id, name, icon: icons[xmlid] }));
     }
 
     get hasRoutes() {
