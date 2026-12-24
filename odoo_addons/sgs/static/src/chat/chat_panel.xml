@@ -102,7 +102,7 @@
                       type="button" class="proposal-open-picking"
                       t-on-click="() => this.openPicking(entry.proposal)">
                 <i class="fa fa-external-link" aria-hidden="true"/>
-                Mở phiếu <t t-esc="entry.proposal.picking_name"/> (<t t-esc="entry.proposal.picking_state || 'draft'"/>)
+                Mở phiếu <t t-esc="entry.proposal.picking_name"/> (<t t-esc="pickingState(entry.proposal.picking_state)"/>)
               </button>
             </div>
           </div>

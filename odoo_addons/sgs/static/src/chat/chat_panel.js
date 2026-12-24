@@ -22,10 +22,17 @@ function proposalExpired(proposal, now) {
         (proposal.state === "pending" && !(Date.parse(proposal.expires_at) > now));
 }
 
+export function pickingState(state) {
+    return {
+        draft: _t("Nháp"), waiting: _t("Đang chờ"), confirmed: _t("Đang chờ"),
+        assigned: _t("Sẵn sàng"), done: _t("Hoàn tất"), cancel: _t("Đã hủy"),
+    }[state || "draft"] || state;
+}
+
 export function proposalLabel(proposal, now) {
     if (!proposal) return "";
     if (proposal.state === "succeeded") {
-        return _t("Đã tạo phiếu (%s)", proposal.picking_state || "draft");
+        return _t("Đã tạo phiếu (%s)", pickingState(proposal.picking_state));
     }
     if (proposal.state === "superseded") return _t("Đã thay thế");
     if (proposal.state === "cancelled") return _t("Đã hủy");
@@ -151,6 +158,8 @@ export class ChatPanel extends Component {
     statusLabel(proposal) {
         return proposalLabel(proposal, this.clock.now);
     }
+
+    pickingState(state) { return pickingState(state); }
 
     openPicking(proposal) {
         if (!proposal || !proposal.picking_id) return;

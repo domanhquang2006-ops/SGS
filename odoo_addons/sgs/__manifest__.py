@@ -18,6 +18,9 @@
             "sgs/static/src/core/sgs_service.js",
             "sgs/static/src/components/controls.js",
             "sgs/static/src/components/controls.xml",
+            "sgs/static/src/shell/shell.js",
+            "sgs/static/src/shell/shell.xml",
+            "sgs/static/src/shell/shell.scss",
             "sgs/static/src/chat/chat_features.js",
             "sgs/static/src/chat/chat_session.js",
             "sgs/static/src/chat/chat_panel.js",
@@ -27,6 +30,7 @@
             "sgs/static/src/dashboard/dashboard.xml",
             "sgs/static/src/dashboard/dashboard.scss",
         ],
+        "web.assets_frontend": ["sgs/static/src/shell/login.scss"],
         "web.assets_unit_tests": [
             "sgs/static/tests/sgs_service.test.js",
             "sgs/static/tests/dashboard.test.js",

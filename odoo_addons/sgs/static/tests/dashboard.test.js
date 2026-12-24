@@ -6,6 +6,7 @@ import { animationFrame } from "@odoo/hoot-dom";
 import { mountWithCleanup, patchWithCleanup } from "@web/../tests/web_test_helpers";
 import { rpc } from "@web/core/network/rpc";
 import { Dashboard } from "@sgs/dashboard/dashboard";
+import { SgsShell } from "@sgs/shell/shell";
 
 defineMailModels();
 
@@ -168,7 +169,7 @@ test("SGS43 - ambiguous SKU cannot enter the composer", async () => {
 
 test("SGS menu - sidebar shows only the shortcuts Odoo grants", async () => {
     const app = await mountDashboard(data);
-    expect(app.shortcuts).toEqual([]);
+    expect(".sgs-rail .fa-users").toHaveCount(0);
     app.menu = {
         getApps: () => [],
         getAll: () => [
@@ -182,4 +183,24 @@ test("SGS menu - sidebar shows only the shortcuts Odoo grants", async () => {
     expect(".sgs-rail .fa-users").toHaveCount(1);
     app.workspace.el.querySelector(".sgs-rail .fa-users").parentElement.click();
     expect.verifySteps(["menu 71"]);
+});
+
+test("SGS shell - sidebar stays on Odoo screens and hides on the dashboard", async () => {
+    const app = await mountWithCleanup(SgsShell);
+    app.menu = {
+        getApps: () => [{ id: 1, name: "SGS", xmlid: "sgs.menu_sgs_root", actionID: 5 },
+            { id: 2, name: "Tồn kho", xmlid: "stock.menu_stock_root", actionID: 6 }],
+        getAll: () => [],
+    };
+    app.action = { doAction: (name, options) => expect.step(name + " " + options.props.page) };
+    expect(".sgs-rail").toHaveCount(0);
+    app.env.bus.trigger("ACTION_MANAGER:UI-UPDATED", "current");
+    await animationFrame();
+    expect(".sgs-rail").toHaveCount(1);
+    expect(".sgs-rail option").toHaveCount(2);
+    document.querySelectorAll(".sgs-rail > button")[1].click();
+    expect.verifySteps(["sgs.action_dashboard 1"]);
+    app.env.bus.trigger("ACTION_MANAGER:UI-UPDATED", "fullscreen");
+    await animationFrame();
+    expect(".sgs-rail").toHaveCount(0);
 });

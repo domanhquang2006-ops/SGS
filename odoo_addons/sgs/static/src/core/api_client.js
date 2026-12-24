@@ -84,7 +84,7 @@ async function sendRequest({ route, operation, contract }, params) {
     let message = "";
     if (result.status === "needs_input") {
         const prompt = result.message.trim();
-        message = CLARIFICATIONS.has(prompt) ? prompt : _t("Please provide more information to continue.");
+        message = CLARIFICATIONS.has(prompt) ? prompt : _t("Chưa đủ thông tin. Hãy kiểm tra lại mã hàng, kho hoặc số lượng.");
     }
     return { ...result, message };
 }

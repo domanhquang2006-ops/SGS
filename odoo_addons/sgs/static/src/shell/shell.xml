@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+<t t-name="sgs.Rail">
+  <nav class="sgs-rail" aria-label="Điều hướng SGS" t-att-class="{'is-open': props.open}">
+    <div class="sgs-brand"><i class="fa fa-cube"/><div>SGS<small>ĐIỀU HÀNH KHO</small></div></div>
+    <t t-foreach="pages" t-as="page" t-key="page_index">
+      <small t-if="page_index === 0">VẬN HÀNH</small>
+      <small t-if="page_index === 5">QUẢN TRỊ</small>
+      <button t-att-aria-current="props.page === page_index ? 'page' : false"
+              t-on-click="() => this.props.onNavigate(page_index)">
+        <i t-att-class="'fa fa-fw fa-' + page[1]"/><t t-esc="page[0]"/>
+        <b t-if="page_index === 4 and props.alerts" t-esc="props.alerts"/>
+      </button>
+    </t>
+    <button t-foreach="shortcuts" t-as="link" t-key="link.id"
+            t-on-click="() => this.props.menu.selectMenu(link.id)">
+      <i t-att-class="'fa fa-fw fa-' + link.icon"/><t t-esc="link.name"/>
+    </button>
+    <div class="sgs-account">
+      <button t-on-click="() => this.props.onNavigate(6)"><i class="fa fa-user-circle"/>
+        <t t-if="isAdmin">Quản trị viên</t><t t-elif="canTransfer">Quản lý kho</t><t t-else="">Tra cứu kho</t>
+      </button>
+      <select t-if="otherApps.length" aria-label="Mở ứng dụng Odoo" t-on-change="openApp">
+        <option value="" disabled="disabled" selected="selected">Ứng dụng Odoo ↗</option>
+        <option t-foreach="otherApps" t-as="app" t-key="app.id" t-att-value="app.id" t-esc="app.name"/>
+      </select>
+      <a href="/web/session/logout?redirect=/web/login">Đăng xuất</a>
+    </div>
+  </nav>
+</t>
+</templates>

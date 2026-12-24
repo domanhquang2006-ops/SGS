@@ -4,13 +4,13 @@ import { Component, onMounted, onPatched, useRef, useState } from "@odoo/owl";
 import { session } from "@web/session";
 import { registry } from "@web/core/registry";
 import { _t } from "@web/core/l10n/translation";
-import { user } from "@web/core/user";
 import { useService } from "@web/core/utils/hooks";
 import { dashboardSummary } from "../core/contracts";
 import { registerFeature } from "../core/feature_registry";
 import { CHAT_MODE } from "../chat/chat_features";
 import { ChatPanel, proposalLabel, useProposalClock } from "../chat/chat_panel";
 import { ProductSearch, ViewState, WarehousePicker } from "../components/controls";
+import { SgsRail, sgsPages } from "../shell/shell";
 
 registerFeature({
     key: "dashboard.summary", route: "/sgs/home/summary",
@@ -20,7 +20,7 @@ registerFeature({
 export class Dashboard extends Component {
     static target = "fullscreen";
     static template = "sgs.Dashboard";
-    static components = { ChatPanel, ProductSearch, ViewState, WarehousePicker };
+    static components = { ChatPanel, ProductSearch, SgsRail, ViewState, WarehousePicker };
     static props = ["*"];
 
     setup() {
@@ -29,21 +29,15 @@ export class Dashboard extends Component {
         this.conversation = useState(this.chat.state);
         this.menu = this.env.services.menu;
         this.canTransfer = session.sgs_can_transfer === true;
-        this.isAdmin = user.isAdmin;
         this.demo = CHAT_MODE === "demo";
-        this.pages = [
-            [_t("Tổng quan"), "th-large"], [_t("Tồn kho"), "archive"],
-            [_t("Sản phẩm"), "cube"], [_t("Điều chuyển"), "exchange"],
-            [_t("Cảnh báo"), "bell-o"], [_t("Báo cáo"), "bar-chart"],
-            [_t("Quyền truy cập"), "lock"], [_t("Giai đoạn 2"), "clone"],
-        ];
+        this.pages = sgsPages();
         this.workspace = useRef("workspace");
         this.chatButton = useRef("chatButton");
         this.sgs = useService("sgs");
         this.labels = { positive: _t("Còn hàng"), zero: _t("Hết hàng"), negative: _t("Tồn âm") };
         this.format = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
         this.s = useState({
-            page: 0, menuOpen: false, transfer: null,
+            page: this.props.page || 0, menuOpen: false, transfer: null,
             chatOpen: Boolean(this.props.action && window.matchMedia("(min-width: 1191px)").matches), warehouses: [], products: [], warehouse: "", search: "", filter: "",
             busy: true, error: "", time: "", detail: null,
         });
@@ -72,18 +66,6 @@ export class Dashboard extends Component {
 
     get proposals() {
         return this.conversation.entries.filter(entry => entry.proposal).reverse();
-    }
-
-    get otherApps() {
-        return (this.menu?.getApps() || []).filter(app =>
-            app.actionID && app.xmlid !== "sgs.menu_sgs_root" && app.name !== "SGS");
-    }
-
-    // Odoo only returns menus the user may open, so access is not decided here.
-    get shortcuts() {
-        const icons = { "sgs.menu_transfers": "file-text-o", "sgs.menu_users": "users" };
-        return (this.menu?.getAll() || []).filter(menu => icons[menu.xmlid])
-            .map(({ id, name, xmlid }) => ({ id, name, icon: icons[xmlid] }));
     }
 
     get hasRoutes() {
