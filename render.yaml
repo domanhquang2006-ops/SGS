@@ -7,7 +7,7 @@ services:
     branch: staging
     dockerfilePath: ./Dockerfile
     healthCheckPath: /web/health
-    autoDeployTrigger: "off"
+    autoDeployTrigger: checksPass
     envVars:
       - key: PORT
         value: "10000"
