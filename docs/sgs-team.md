@@ -85,21 +85,22 @@ Không chạy `scripts/poc03_ai_tool_calling.py` để dựng bản nhóm. Đây
 
 ## Phát triển trên nhánh riêng
 
-Từ thư mục repo đã lấy ở trên, kiểm tra trạng thái sạch. Ví dụ dưới dùng một nhánh
-cho giao diện. Thay tên bằng tên phù hợp với công việc, mỗi người dùng một nhánh riêng.
+Trước khi tạo nhánh phải có issue, theo mục 5.1 trong [AGENTS.md](../AGENTS.md). Tên nhánh là
+`issue-<số>-<tên-ngắn>`. Từ thư mục repo đã lấy ở trên, kiểm tra trạng thái sạch. Số 120 dưới
+đây chỉ là ví dụ, thay bằng số issue của công việc. Mỗi người dùng một nhánh riêng.
 
 ```powershell
 git fetch origin
-git switch --no-track -c feature/sgs-20-chat-ui origin/staging
+git switch --no-track -c issue-120-chat-ui origin/staging
 ```
 
 | Thành viên | Nhánh ví dụ | Phạm vi chính trong `odoo_addons/sgs/` |
 |---|---|---|
-| Quang | `feature/sgs-18-transfer-checks` | `models/transfer_proposal.py`, `services/transfer_service.py`, quyền kho và tích hợp |
-| Kiệt | `feature/sgs-20-chat-ui` | `static/src/chat/`, `static/src/dashboard/`, thành phần OWL |
-| Khánh | `feature/sgs-21-chat-routes` | `controllers/`, dữ liệu mẫu và kiểm tra đầu vào API |
-| Giang Anh | `feature/sgs-16-provider-errors` | `services/ai/`, `services/ai_adapter.py`, kiểm thử nhà cung cấp giả lập |
-| Nhã | `feature/sgs-22-qa` | `tests/`, `static/tests/`, kiểm thử hồi quy theo quyền |
+| Quang | `issue-<số>-transfer-checks` | `models/transfer_proposal.py`, `services/transfer_service.py`, quyền kho và tích hợp |
+| Kiệt | `issue-<số>-chat-ui` | `static/src/chat/`, `static/src/dashboard/`, thành phần OWL |
+| Khánh | `issue-<số>-chat-routes` | `controllers/`, dữ liệu mẫu và kiểm tra đầu vào API |
+| Giang Anh | `issue-<số>-provider-errors` | `services/ai/`, `services/ai_adapter.py`, kiểm thử nhà cung cấp giả lập |
+| Nhã | `issue-<số>-qa` | `tests/`, `static/tests/`, kiểm thử hồi quy theo quyền |
 
 ### Kết nối một tính năng
 
@@ -133,7 +134,7 @@ git push -u origin HEAD
 ```
 
 Trên GitHub chọn **New pull request**, đặt **base** là `staging`,
-**compare** là nhánh cá nhân và chọn **Create draft pull request**. Ghi rõ thay đổi, cách thử
+**compare** là nhánh cá nhân và chọn **Create draft pull request**. Ghi `Closes #<số>`, thay đổi, cách thử
 và kết quả. Khi đủ điều kiện, chuyển từ **Draft** sang **Ready for review** để sẵn sàng duyệt. Không đẩy trực tiếp vào nhánh chung. Quy trình này áp dụng
 cho cả thay đổi mã, tài liệu và kiểm thử.
 
@@ -143,20 +144,24 @@ Ngày 22/12/2026, `staging` là nhánh mặc định. Cả hai nhánh yêu cầu
 
 ```mermaid
 flowchart LR
-    S[origin/staging] --> F[Nhánh cá nhân]
+    J[Task Jira] --> I[Dev tạo issue]
+    I --> F[Nhánh issue từ origin/staging]
     F --> P[PR vào staging]
     P --> T{sgs-ci đạt?}
     T -->|Chưa| F
     T -->|Có| M[Nhóm kiểm tra và nhập staging]
-    M --> V[CI sau merge và nghiệm thu]
-    V --> R[PR phát hành vào main]
+    M --> Q[CI sau merge và issue QA test]
+    Q -->|Có lỗi| B[Sub-issue cho dev sửa]
+    B --> F
+    Q -->|Đạt| N[Báo nhóm và chỉ định người phụ trách]
+    N --> R[Người phụ trách mở PR vào main]
     R --> A[CI trên bản cập nhật và thành viên khác duyệt]
     A --> G[main]
 ```
 
 1. Trước khi nhập PR, kiểm tra đúng nhánh đích và phần **Files changed**. Nếu có xung đột, giữ đủ đăng ký tính năng và bài kiểm thử của cả hai phía. Đẩy lại nhánh cá nhân, chờ kết quả trên phiên bản mới.
 2. Mở **Checks → sgs-ci**. Đọc số bài cài mới, bản nền, nâng cấp, nâng cấp lại, ba dòng `POC-02` và dòng `HOOT @sgs`. Không coi lượt bị bỏ qua hoặc kết quả CodeRabbit là bằng chứng CI đã đạt.
-3. Sau khi nhập vào `staging`, kiểm tra lượt chạy theo sự kiện `push`, cập nhật bản thử và ghi kết quả theo vai trò. Chỉ đưa phiên bản đã nghiệm thu vào PR phát hành. Trên `main` cần ít nhất một người duyệt, nhánh cập nhật và `sgs-ci` đạt. Khi đẩy mã mới, kiểm tra lại yêu cầu duyệt.
+3. Sau khi nhập vào `staging`, kiểm tra lượt chạy theo sự kiện `push` và cập nhật bản thử. Dev tạo issue `[QA Test]` để tester ghi kết quả theo vai trò. Không tự mở PR vào `main`: báo nhóm, rồi người phụ trách được chỉ định mở PR phát hành khi các issue QA test đã đóng. Trên `main` cần ít nhất một người duyệt, nhánh cập nhật và `sgs-ci` đạt. Khi đẩy mã mới, kiểm tra lại yêu cầu duyệt.
 4. Nếu cần hoàn tác, xác định commit tốt gần nhất, chuẩn bị PR hoàn tác và thử lại trên DB riêng. Với thay đổi dữ liệu, dừng ghi rồi kiểm tra khôi phục đồng bộ mã, PostgreSQL và kho tệp trước khi cho phép sử dụng.
 
 ## Cập nhật và dừng
