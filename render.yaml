@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: sgs-staging
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: staging
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /web/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: PGHOST
+        sync: false
+      - key: PGPORT
+        value: "5432"
+      - key: PGDATABASE
+        value: sgs_staging
+      - key: PGUSER
+        sync: false
+      - key: PGPASSWORD
+        sync: false
+      - key: PGSSLMODE
+        value: verify-full
+      - key: PGSSLROOTCERT
+        value: system
+      - key: ODOO_ADMIN_PASSWD
+        generateValue: true
+      - key: SGS_CHAT_API_ENABLED
+        value: "1"
+      - key: SGS_AI_MODE
+        value: demo
+      - key: SGS_AI_FALLBACK
+        value: "0"

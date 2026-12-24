@@ -48,7 +48,10 @@ class ResUsers(models.Model):
         requested = set()
         for command in commands:
             match command:
-                case (fields.Command.LINK, wid, 0) | (fields.Command.UNLINK, wid, 0):
+                case (
+                    (fields.Command.LINK | fields.Command.UNLINK, wid)
+                    | (fields.Command.LINK | fields.Command.UNLINK, wid, 0)
+                ):
                     ids = [wid]
                 case (fields.Command.SET, 0, list() | tuple()):
                     ids = command[2]
