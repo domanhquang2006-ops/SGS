@@ -62,7 +62,8 @@ File này quy định tiêu chuẩn kỹ thuật, ranh giới kiến trúc và q
 * Tìm thành phần có sẵn trước khi viết mới: `WarehousePicker`, `ProductSearch`, `ViewState`
   trong `static/src/components/`.
 * Gọi máy chủ qua `sgs.call(key, payload)`, không gọi RPC trực tiếp từ màn hình.
-* Mọi class nằm trong `.sgs-workspace`, `.sgs-dashboard` hoặc `.sgs-chat`, không ghi đè giao diện chung của Odoo.
+* Class của SGS nằm trong `.sgs-workspace`, `.sgs-dashboard`, `.sgs-chat` hoặc `.sgs-rail`.
+  Màu chung của Odoo và trang đăng nhập chỉ sửa trong `static/src/shell/`, không ghi đè ở nơi khác.
 * Màu dùng biến có sẵn, không tự thêm màu gần giống:
 
 | Mục đích | Màu |
