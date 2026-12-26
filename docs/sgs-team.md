@@ -97,6 +97,56 @@ cung ứng từ WHC. Mở phiếu xuất tại WHC trước, sau đó nhận t�
 Lệnh chuyển trực tiếp trong Chat vẫn tạo một phiếu nội bộ nháp sau khi duyệt.
 Khi nhân viên xác nhận phiếu này trong Kho, phiếu chờ tới khi giữ đủ hàng.
 
+## Dữ liệu B2B cho SGS-31
+
+Từ thư mục repo, dùng Docker Compose và tệp `.env` đã chuẩn bị ở trên.
+Script dùng project riêng `sgs31-demo`, DB `sgs31_b2b` và dịch vụ PostgreSQL
+`db` của project đó. **Reset xóa và tạo lại DB này cùng filestore của nó.**
+Chỉ dùng reset khi muốn bỏ toàn bộ giao dịch thử trước đó.
+
+```powershell
+python scripts/demo_b2b.py reset --confirm-reset
+```
+
+Nhập mật khẩu mới cho tài khoản Odoo `admin` khi được hỏi. Khi tự động hóa,
+truyền mật khẩu qua biến môi trường `SGS_DEMO_PASSWORD` của tiến trình.
+Script khởi tạo công ty Việt Nam, cài `l10n_vn` và `sgs`, rồi nạp các tệp
+demo của SGS trong một giao dịch. Cách này giữ VND cho hai đơn mua.
+Khi cài SGS bằng trình quản lý module trên DB demo khác, đơn giá dùng
+tiền tệ của công ty trên DB đó.
+
+Demo mới dùng hai nhóm hàng FIFO và AVCO do SGS-29 cấu hình. Khi nâng cấp,
+Odoo giữ nguyên dữ liệu và nhóm hàng của sản phẩm demo đã có.
+
+Để mở giao diện ở [localhost:18082](http://127.0.0.1:18082/web?db=sgs31_b2b),
+chạy trong PowerShell từ thư mục repo:
+
+```powershell
+$b2b = @("-p", "sgs31-demo", "-f", "docker-compose.yml", "-f", "docker-compose.team.yml")
+$env:ODOO_PORT = "18082"
+docker compose @b2b up -d --wait web
+```
+
+Khi cập nhật code, dùng `upgrade` để chạy `-u sgs` và in số dư hiện tại.
+Script tạm dừng rồi khởi động lại dịch vụ web của demo nếu đang chạy.
+Lệnh `check` đọc lại hai phiếu nhập và tồn từng kho. Sau khi dùng xong,
+dừng riêng môi trường này bằng `docker compose @b2b stop`.
+
+```powershell
+python scripts/demo_b2b.py upgrade
+python scripts/demo_b2b.py check
+```
+
+| SKU | WH-CENTRAL | WH-HN | WH-HCM | Transit |
+| --- | ---: | ---: | ---: | ---: |
+| SKU-FIFO-01 | 12 | 5 | 3 | 0 |
+| SKU-AVCO-01 | 12 | 5 | 3 | 0 |
+
+Mỗi NCC cung cấp 10 đơn vị mỗi SKU. Đơn `SGS-B2B-A` của An Phú có giá
+100.000 đồng/đơn vị, thời gian giao 3 ngày. Đơn `SGS-B2B-B` của Bình Minh
+có giá 120.000 đồng/đơn vị, thời gian giao 2 ngày. Hai khách hàng để thử
+đơn bán là Siêu thị Phố Xanh và TMĐT Chợ Mây. Xem [các ca QA](tester.md#sgs-31).
+
 ## Phát triển trên nhánh riêng
 
 Trước khi tạo nhánh phải có issue, theo mục 5.1 trong [AGENTS.md](../AGENTS.md). Tên nhánh là
