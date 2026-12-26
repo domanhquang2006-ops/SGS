@@ -479,6 +479,7 @@ của tester, nằm ngoài RTM của `srs.md`**, nhằm phủ `FR-AUTH-003` và 
 3. Lọc kho, tìm tên trùng, tìm SKU chính xác, kiểm tra số âm, số 0, hàng ký gửi và kho khác công ty. So sánh từng kho với Odoo cùng thời điểm và cùng phạm vi.
 4. Kiểm tra Enter, Shift+Enter, bộ gõ tiếng Việt, Escape, xóa, tải lại trang, giới hạn 2.000 ký tự và màn hình rộng tối đa 960 px. Khi có yêu cầu đang chạy, không được gửi trùng hay hiển thị kết quả sau đổi phạm vi.
 5. Khi ghép API, kiểm tra thẻ chờ, thiếu quyền, hủy, hết hạn, nhấp đúp ở hai phiên và mất phản hồi sau xác nhận. Đối chiếu số phiếu, trạng thái và tồn kho, xem [luồng tích hợp](sgs-integration.md).
+6. QA-04 (#68) · Trong chế độ mô phỏng, gửi lần lượt `Chuyển SKU-STD-01 0 WHA WHB` và `Chuyển SKU-STD-01 3 WHA WHA`. Chat phải báo lần lượt “Số lượng điều chuyển phải là số dương hợp lệ.” và “Kho nguồn và kho đích không được trùng nhau.” Mỗi lần, kiểm tra ô nhập giữ nguyên câu lệnh để sửa, không có đề xuất hay phiếu mới. Khi đổi chế độ Chat trên máy chủ, tab cũ vẫn phải nhắc tải lại trang.
 
 **Nghiệm thu SGS-13** — ghi một dòng cho mỗi máy, kèm phiên bản mã, kết quả khởi động, cài mới, nâng cấp, kiểm tra dữ liệu sau mở lại và liên kết bằng chứng đã che bí mật. Cần đủ 5 máy độc lập. Không dùng một lượt chạy lặp lại trên cùng máy thay cho 5 thành viên.
 

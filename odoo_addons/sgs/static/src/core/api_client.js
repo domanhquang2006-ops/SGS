@@ -44,6 +44,12 @@ const CLARIFICATIONS = new Set([
     "Kho đích nào?", "Sản phẩm nào?", "Số lượng bao nhiêu?",
 ]);
 
+// Match the entire validation message. Never pass through arbitrary diagnostics.
+const TRANSFER_INPUT_ERRORS = new Set([
+    "Số lượng điều chuyển phải là số dương hợp lệ.",
+    "Kho nguồn và kho đích không được trùng nhau.",
+]);
+
 export function prepareFeature(key, payload) {
     const feature = getFeature(key);
     const params = feature.contract.validateInput(payload);
@@ -58,7 +64,7 @@ export async function requestFeature(key, payload) {
     return prepareFeature(key, payload).send();
 }
 
-async function sendRequest({ route, operation, contract }, params) {
+async function sendRequest({ key, route, operation, contract }, params) {
     const writing = operation === "write";
 
     let raw;
@@ -85,6 +91,9 @@ async function sendRequest({ route, operation, contract }, params) {
     if (result.status === "needs_input") {
         const prompt = result.message.trim();
         message = CLARIFICATIONS.has(prompt) ? prompt : _t("Chưa đủ thông tin. Hãy kiểm tra lại mã hàng, kho hoặc số lượng.");
+    } else if (key === "chat.send" && result.status === "error" &&
+        result.error_code === "INVALID_INPUT" && TRANSFER_INPUT_ERRORS.has(result.message)) {
+        message = result.message;
     }
     return { ...result, message };
 }
