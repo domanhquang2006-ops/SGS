@@ -132,6 +132,12 @@ export function createChatSession(sgs, live = false, getScope = scope, available
                 : await sgs.call("dashboard.summary", {});
             if (!checkScope() || id !== sequence) return;
             if (result.status === "error") {
+                // The API client only retains approved chat validation messages.
+                if (state.live && result.error_code === "INVALID_INPUT" && result.message) {
+                    state.draft = message;
+                    state.error = result.message;
+                    return;
+                }
                 throw Object.assign(new Error(result.error_code), {
                     code: result.error_code, correlation_id: result.correlation_id,
                 });

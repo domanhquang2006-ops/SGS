@@ -423,6 +423,44 @@ test("SGS20 - expired proposal disables confirm and exposes status check", async
     expect(".sgs-proposal-card .proposal-refresh").toHaveCount(1);
 });
 
+test("QA-04 - chat shows only approved transfer errors and keeps the input for correction", async () => {
+    const quantity = "Số lượng điều chuyển phải là số dương hợp lệ.";
+    const warehouses = "Kho nguồn và kho đích không được trùng nhau.";
+    const fallback = "Kiểm tra nội dung và chế độ Chat. Nếu phiên bản đã thay đổi, hãy tải lại trang trước khi gửi.";
+    const calls = [];
+    let response;
+    patchWithCleanup(rpc, {
+        async _rpc(route, params, settings) {
+            if (route === "/sgs/home/summary") return stock;
+            if (route !== "/sgs/chat/send") return super._rpc(route, params, settings);
+            calls.push(params.message);
+            return response;
+        },
+    });
+    const app = await mountWithCleanup(Dashboard);
+    await animationFrame();
+    const chat = app.env.services["sgs.chat_session"];
+    chat.state.live = true;
+    await click(".sgs-assistant-toggle");
+    await animationFrame();
+    const cases = [
+        ["Chuyển SKU-STD-01 0 WHA WHB", "INVALID_INPUT", quantity, quantity],
+        ["Chuyển SKU-STD-01 3 WHA WHA", "INVALID_INPUT", warehouses, warehouses],
+        ["Lỗi khác", "INVALID_INPUT", quantity + " Traceback: private details", fallback],
+        ["Đổi chế độ", "CHAT_MODE_CHANGED", warehouses, fallback],
+    ];
+    for (const [input, error_code, message, expected] of cases) {
+        response = { ...stock, status: "error", data: null, error_code, message };
+        await chat.send(input);
+        await animationFrame();
+        expect(".sgs-chat [role='alert']").toHaveText(expected);
+        expect(".sgs-chat textarea").toHaveValue(input);
+        expect(chat.state.entries.length).toBe(0);
+        expect(chat.state.busy).toBe(false);
+    }
+    expect(calls).toEqual(cases.map(([input]) => input));
+});
+
 test("SGS43 - a stale tab cannot silently retry a changed chat mode", async () => {
     await makeMockEnv();
     const calls = [];
