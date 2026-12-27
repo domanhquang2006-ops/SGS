@@ -56,6 +56,11 @@ function createProposalState(proposal) {
     };
 }
 
+function refersToPreviousTransfer(message) {
+    const plain = message.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replaceAll("đ", "d");
+    return /^(?:(?:ban|hay|vui long|giup minh) )*(?:tao lai|lap lai|xem lai|mo lai|hien lai|cho (?:minh|toi) xem lai) (?:cai )?phieu(?: dieu chuyen| chuyen kho)?(?: do| cu| truoc| vua roi| vua tao| nay)?(?: giup (?:minh|toi))?(?: nhe)?[.!?]*$/.test(plain.replace(/\s+/g, " "));
+}
+
 function proposalErrorMessage(code, correlationId) {
     const suffix = correlationId ? " · " + correlationId : "";
     const messages = {
@@ -116,7 +121,7 @@ export function createChatSession(sgs, live = false, getScope = scope, available
     }
 
     async function send(value) {
-        if (!checkScope() || state.busy) return;
+        if (!checkScope() || state.busy || state.entries.some(e => e.proposal?.busy)) return;
         const message = value.trim();
         if (!message || Array.from(message).length > 2000) return;
         const selection = state.selection;
@@ -127,9 +132,22 @@ export function createChatSession(sgs, live = false, getScope = scope, available
         state.error = "";
         state.draft = "";
         try {
-            const result = state.live
-                ? await sgs.call("chat.send", { message, history, expected_mode: CHAT_MODE })
-                : await sgs.call("dashboard.summary", {});
+            const recall = state.live && refersToPreviousTransfer(message);
+            let result;
+            if (recall) {
+                const last = state.entries.findLast(e => e.proposal || e.recalled);
+                const previous = last?.recalled || last?.proposal;
+                if (!previous) {
+                    state.draft = message;
+                    state.error = _t("Bạn muốn xem phiếu nào? Hãy nhập số đề xuất ở mục Tra cứu đề xuất.");
+                    return;
+                }
+                result = await sgs.call("transfer.status", { proposal_id: previous.proposal_id });
+            } else if (state.live) {
+                result = await sgs.call("chat.send", { message, history, expected_mode: CHAT_MODE });
+            } else {
+                result = await sgs.call("dashboard.summary", {});
+            }
             if (!checkScope() || id !== sequence) return;
             if (result.status === "error") {
                 throw Object.assign(new Error(result.error_code), {
@@ -137,7 +155,10 @@ export function createChatSession(sgs, live = false, getScope = scope, available
                 });
             }
             const answer = { id: id * 2 + 1, role: "assistant" };
-            if (!state.live) {
+            if (recall) {
+                answer.recalled = result.data;
+                answer.content = _t("Kết quả tra cứu đề xuất #%s", result.data.proposal_id);
+            } else if (!state.live) {
                 setWarehouses(result.data.warehouses);
                 answer.content = lookup(result.data, message);
             } else if (result.status === "needs_input") {
@@ -147,6 +168,15 @@ export function createChatSession(sgs, live = false, getScope = scope, available
                 answer.content = result.data.reply;
                 if (result.data.proposal) {
                     answer.proposal = createProposalState(result.data.proposal);
+                    answer.request = message;
+                    const previous = state.entries.find(e =>
+                        e.proposal?.proposal_id === answer.proposal.proposal_id);
+                    if (previous) {
+                        answer.proposal.mismatch = previous.proposal.mismatch;
+                        answer.proposal.statusRequired = previous.proposal.statusRequired;
+                        previous.content = _t("Đã chuyển thẻ đề xuất #%s xuống dưới.", answer.proposal.proposal_id);
+                        delete previous.proposal;
+                    }
                     if (selection && Object.entries(selection).some(([k, v]) => answer.proposal[k] !== v)) {
                         answer.proposal.mismatch = true;
                     }
@@ -190,7 +220,7 @@ export function createChatSession(sgs, live = false, getScope = scope, available
         const entry = state.entries.find(item => item.id === entryId && item.proposal);
         if (!entry) return;
         const card = entry.proposal;
-        if (card.busy || (card.mismatch && featureKey === "transfer.confirm")) return;
+        if (state.busy || card.busy || (card.mismatch && featureKey === "transfer.confirm")) return;
         const isStatus = featureKey === "transfer.status";
         if (!isStatus && (card.statusRequired || card.state !== "pending")) return;
 
@@ -226,7 +256,10 @@ export function createChatSession(sgs, live = false, getScope = scope, available
             const data = result.data;
             card.statusRequired = false;
             if (data.state === "pending") {
-                Object.assign(card, data, { state: "pending", error: "" });
+                Object.assign(card, data, {
+                    previous: data.previous,
+                    error: data.review_stock ? _t("Tồn kho đã thay đổi. Vui lòng xem lại số lượng trước khi xác nhận.") : "",
+                });
             } else if (data.state === "succeeded") {
                 Object.assign(card, {
                     state: "succeeded",

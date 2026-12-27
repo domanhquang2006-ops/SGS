@@ -1,11 +1,12 @@
 {
     "name": "SGS - Smart SCM & Warehouse",
-    "version": "19.0.1.0.1",
-    "depends": ["base", "web", "stock"],
+    "version": "19.0.2.0.0",
+    "depends": ["base", "web", "stock", "purchase", "sale_management", "stock_account"],
     "data": [
         "security/sgs_groups.xml",
         "security/ir.model.access.csv",
         "security/transfer_rules.xml",
+        "data/warehouse_phase2_data.xml",
         "views/res_users_views.xml",
         "views/dashboard.xml",
     ],

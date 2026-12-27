@@ -83,6 +83,20 @@ Không chạy `scripts/poc03_ai_tool_calling.py` để dựng bản nhóm. Đây
 | Quang | Dùng quản lý gửi `Chuyển SKU-STD-01 3 WHA WHB` | Chờ xác nhận, xác nhận lặp chỉ một phiếu nháp |
 | Nhã | Dùng nhân viên A hỏi WHB, quản lý hủy đề xuất mới | Không lộ tồn kho B, không tạo thêm phiếu |
 
+## Kiểm tra đa kho sau khi nâng cấp SGS-23
+
+Trong công ty chính, kiểm tra Kho → Cấu hình → Kho hàng. Ba kho phân phối là
+`WH-CENTRAL` (WHC), `WH-HN` (WHHN) và `WH-HCM` (WHHCM). Odoo tạo tuyến
+từ WHC qua vị trí Transit của công ty đến từng kho vùng. Kho có sẵn vẫn dùng được.
+Khi nâng cấp, SGS bổ sung quyền đa vị trí và tuyến nhiều bước cho nhóm người dùng Kho.
+Quản trị viên chọn **Allowed Warehouses** theo từng người để cấp quyền tra cứu trong SGS.
+
+Trên DB thử, mở sản phẩm theo dõi tồn, chọn **Replenish**, chọn kho vùng và tuyến
+cung ứng từ WHC. Mở phiếu xuất tại WHC trước, sau đó nhận tại kho vùng.
+Đối chiếu tồn ở từng chặng theo [TC-SGS-023b](tester.md).
+Lệnh chuyển trực tiếp trong Chat vẫn tạo một phiếu nội bộ nháp sau khi duyệt.
+Khi nhân viên xác nhận phiếu này trong Kho, phiếu chờ tới khi giữ đủ hàng.
+
 ## Phát triển trên nhánh riêng
 
 Trước khi tạo nhánh phải có issue, theo mục 5.1 trong [AGENTS.md](../AGENTS.md). Tên nhánh là

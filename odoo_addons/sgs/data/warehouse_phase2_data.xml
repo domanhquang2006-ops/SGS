@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The stock user group already exists on upgrade. Link the required groups
+         on every load without replacing other implied groups. -->
+    <record id="stock.group_stock_user" model="res.groups">
+        <field name="implied_ids" eval="[
+            Command.link(ref('stock.group_stock_multi_locations')),
+            Command.link(ref('stock.group_adv_location')),
+        ]"/>
+    </record>
+
+    <data noupdate="1">
+        <!-- Phase 2 Physical Warehouses: Central Hub + 2 Regional Warehouses -->
+        <record id="warehouse_wh_central" model="stock.warehouse">
+            <field name="name">WH-CENTRAL</field>
+            <field name="code">WHC</field>
+            <field name="company_id" ref="base.main_company"/>
+        </record>
+
+        <!-- Setting resupply_wh_ids auto-generates 2-stage pull routes via company Transit location -->
+        <record id="warehouse_wh_hn" model="stock.warehouse">
+            <field name="name">WH-HN</field>
+            <field name="code">WHHN</field>
+            <field name="company_id" ref="base.main_company"/>
+            <field name="resupply_wh_ids" eval="[(4, ref('warehouse_wh_central'))]"/>
+        </record>
+
+        <record id="warehouse_wh_hcm" model="stock.warehouse">
+            <field name="name">WH-HCM</field>
+            <field name="code">WHHCM</field>
+            <field name="company_id" ref="base.main_company"/>
+            <field name="resupply_wh_ids" eval="[(4, ref('warehouse_wh_central'))]"/>
+        </record>
+    </data>
+</odoo>
