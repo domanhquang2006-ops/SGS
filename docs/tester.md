@@ -421,7 +421,26 @@ Trong bảng dưới đây, **`TC-SGS-001..012`** ánh xạ trực tiếp với 
 | `TC-SGS-022` | `FR-PROD-001` | mục 19.3 | Không lưu trùng Barcode và hỗ trợ `uom.uom` | Tạo/cập nhật biến thể `SKU-BC-DUP` (`active=True`) dùng Barcode đã gán cho `SKU-STD-01`; kiểm tra sản phẩm dùng `uom.uom` hợp lệ | Hệ thống chặn lưu trùng Barcode giữa các biến thể đang hoạt động; chấp nhận cấu hình `uom.uom` chuẩn | `Not Run` |
 | `TC-SGS-023` | `FR-WH-001` | mục 18.2, 19.6 | Tách bạch tồn 2 kho MVP & tuyến điều chuyển hợp lệ | Thiết lập `WH-A`, `WH-B` với cây `lot_stock_id` riêng biệt và kiểm tra tuyến điều chuyển `WH-A` ↔ `WH-B` | Tồn kho `WH-A` và `WH-B` tách bạch theo `lot_stock_id`; tuyến điều chuyển hợp lệ dùng được cho `prepare_transfer_draft` | `Not Run` |
 
+#### Hồi quy điều chuyển SGS (`FR-AI-003/004`, `BR-01/03/06`)
+
+| Mã | Thao tác | Mong đợi |
+| --- | --- | --- |
+| TC-SGS-007a | Gửi hai lần cùng lệnh trước xác nhận, bấm đúp rồi nhắn “tạo lại phiếu đó” | Một đề xuất đang chờ, một phiếu nháp. Tra lại trả đúng mã phiếu. |
+| TC-SGS-007b | Gửi lại đủ thông số sau khi đã có phiếu, thử mở lại và tạo thêm | Mở phiếu cũ giữ nguyên số phiếu. Chọn tạo thêm một lần sinh đúng một nháp mới. Tách người dùng, bỏ qua phiếu hủy. |
+| TC-SGS-008a | Nguồn có 4, đề xuất 3, người khác giữ 3 rồi bấm xác nhận | Báo thiếu 2, chờ xem lại. Bấm tiếp mới tạo nháp. |
+| TC-SGS-010a | Yêu cầu 3 khi kho trống, xác nhận trong Kho rồi nhập 2 và nhập tiếp 1 | Chờ đến khi giữ đủ 3, chặn Validate thiếu hàng và sửa tay vượt tồn, sau đó Ready và xuất đúng 3. |
+| TC-SGS-010b | Hai người cùng xác nhận hai phiếu lấy đơn vị cuối | Chỉ một phiếu giữ được hàng và Ready, phiếu còn lại Waiting. |
+
 ### 12.2. Bộ kiểm thử Phase 2 — SCM Đầy đủ (Ánh xạ SRS & Backlog Sprint 2–3)
+
+#### SGS-23 · FR-WH-001 và NFR-05
+
+| Mã | Thao tác trên DB thử | Kết quả mong đợi |
+| --- | --- | --- |
+| TC-SGS-023a | Cài mới rồi đối chiếu với DB từ Sprint 1 đã chạy `-u sgs` hai lần | Có đủ `purchase`, `sale_management`, `stock_account`. Nhân viên Kho dùng được đa vị trí và tuyến nhiều bước. Mỗi mã WHC, WHHN, WHHCM có một kho, mỗi kho vùng có một tuyến từ WHC. |
+| TC-SGS-023b | Dùng SKU mới có 20 ở WHC. Chọn Replenish 10 tại WHHN qua tuyến từ WHC. Xác nhận xuất rồi nhận. Lặp lại với SKU mới tại WHHCM. | Hai phiếu liên kết. Tồn WHC, Transit, kho vùng lần lượt là 10/10/0 sau xuất và 10/0/10 sau nhận. |
+
+Xem [bài kiểm thử tự động](../odoo_addons/sgs/tests/test_phase2_warehouses.py). Kiểm tra phiếu do trợ lý tạo theo các ca 007a–010b ở mục 12.1.
 
 Trong bảng dưới đây, các mã `TC-PUR-01..03`, `TC-SAL-01..03`,
 `TC-BAR-01..04`, `TC-REO-01..03`, `TC-VAL-01..04` bám theo cột `Mã Test`
