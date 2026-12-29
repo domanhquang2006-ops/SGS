@@ -175,18 +175,22 @@ test("SGS menu - sidebar shows only the shortcuts Odoo grants", async () => {
     app.menu = {
         getApps: () => [],
         getAll: () => [
-            { id: 70, name: "Đơn mua hàng", xmlid: "sgs.menu_purchase_orders" },
-            { id: 73, name: "Phiếu nhập kho", xmlid: "sgs.menu_incoming_pickings" },
             { id: 71, name: "Quản lý người dùng", xmlid: "sgs.menu_users" },
             { id: 72, name: "Khác", xmlid: "stock.menu_stock_root" },
+            { id: 73, name: "Phiếu nhập kho", xmlid: "sgs.menu_incoming_pickings" },
+            { id: 70, name: "Đơn mua hàng", xmlid: "sgs.menu_purchase_orders" },
         ],
         selectMenu: id => expect.step("menu " + id),
     };
     app.navigate(1);
     await animationFrame();
-    expect(".sgs-rail .fa-shopping-cart").toHaveCount(1);
-    expect(".sgs-rail .fa-truck").toHaveCount(1);
-    expect(".sgs-rail .fa-users").toHaveCount(1);
+    const shortcutIcons = [...app.workspace.el.querySelectorAll(".sgs-rail .fa-shopping-cart, .sgs-rail .fa-truck, .sgs-rail .fa-users")]
+        .map(el => el.className);
+    expect(shortcutIcons).toEqual([
+        "fa fa-fw fa-shopping-cart",
+        "fa fa-fw fa-truck",
+        "fa fa-fw fa-users",
+    ]);
     app.workspace.el.querySelector(".sgs-rail .fa-shopping-cart").parentElement.click();
     app.workspace.el.querySelector(".sgs-rail .fa-truck").parentElement.click();
     app.workspace.el.querySelector(".sgs-rail .fa-users").parentElement.click();
