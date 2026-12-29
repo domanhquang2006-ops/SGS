@@ -10,3 +10,4 @@ from . import test_ai_adapter
 from . import test_ai_providers
 from . import test_mvp_qa
 from . import test_phase2_warehouses
+from . import test_purchase_inbound

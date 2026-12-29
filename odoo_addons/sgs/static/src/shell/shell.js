@@ -38,9 +38,17 @@ export class SgsRail extends Component {
 
     // Odoo only returns menus the user may open, so access is not decided here.
     get shortcuts() {
-        const icons = { "sgs.menu_transfers": "file-text-o", "sgs.menu_users": "users" };
-        return (this.props.menu?.getAll() || []).filter(menu => icons[menu.xmlid])
-            .map(({ id, name, xmlid }) => ({ id, name, icon: icons[xmlid] }));
+        const order = [
+            ["sgs.menu_purchase_orders", "shopping-cart"],
+            ["sgs.menu_incoming_pickings", "truck"],
+            ["sgs.menu_transfers", "file-text-o"],
+            ["sgs.menu_users", "users"],
+        ];
+        const byXmlid = new Map((this.props.menu?.getAll() || []).map(menu => [menu.xmlid, menu]));
+        return order.flatMap(([xmlid, icon]) => {
+            const menu = byXmlid.get(xmlid);
+            return menu ? [{ id: menu.id, name: menu.name, icon }] : [];
+        });
     }
 
     openApp(ev) {
