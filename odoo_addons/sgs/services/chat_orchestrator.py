@@ -96,7 +96,9 @@ def _valid_proposal_result(result, action, proposal_id):
     if not isinstance(data, dict) or type(data.get("proposal_id")) is not int or data["proposal_id"] != proposal_id:
         return False
     state = data.get("state")
-    if action == "confirm" and state != "succeeded":
+    if action == "confirm" and state != "succeeded" and not (
+        state == "pending" and data.get("review_stock") is True
+    ):
         return False
     if action == "cancel" and state != "cancelled":
         return False
@@ -379,6 +381,8 @@ class ChatOrchestrator:
                     }
                     if latest_proposal is not None:
                         payload_data["proposal"] = latest_proposal
+                        if latest_proposal.get("previous"):
+                            payload_data["reply"] = "Đã có phiếu tương tự. Bạn có thể mở lại hoặc xác nhận tạo thêm."
                     return make_envelope(
                         "ok",
                         data=payload_data,

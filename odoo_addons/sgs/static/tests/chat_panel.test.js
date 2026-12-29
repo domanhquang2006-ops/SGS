@@ -243,6 +243,78 @@ const proposalReply = {
     correlation_id: "prop-1",
 };
 
+test("Repeat request reuses the pending card and recall reads the original picking", async () => {
+    await makeMockEnv();
+    const calls = [];
+    const success = { ...reply, data: {
+        proposal_id: 15, state: "succeeded", picking_id: 42,
+        picking_name: "WH/INT/00042", picking_state: "draft",
+    } };
+    const chat = createChatSession({
+        async call(key, params) {
+            calls.push([key, params.proposal_id]);
+            return key === "chat.send" ? proposalReply : success;
+        },
+    }, true, () => "owner", true);
+    await chat.send("Chuyển SKU-3 4 East West");
+    await chat.send("Chuyển SKU-3 4 East West");
+    expect(chat.state.entries.filter(e => e.proposal).length).toBe(1);
+    await chat.confirmProposal(chat.state.entries.at(-1).id);
+    await chat.send("Tạo lại phiếu đó");
+    expect(chat.state.entries.at(-1).recalled.picking_name).toBe("WH/INT/00042");
+    expect(calls.map(([key]) => key)).toEqual(["chat.send", "chat.send", "transfer.confirm", "transfer.status"]);
+    expect(calls.at(-1)[1]).toBe(15);
+    chat.clear();
+    chat.selectMode(true);
+    await chat.send("tạo lại phiếu vừa rồi");
+    expect(chat.state.error).toMatch(/Tra cứu đề xuất/);
+    expect(calls.length).toBe(4);
+});
+
+test("Server shortage, duplicate link and stock recheck require explicit review", async () => {
+    const card = {
+        ...sampleProposal,
+        source_stock: { on_hand: 10, reserved: 7, shortage: 1 },
+        previous: { picking_id: 32, picking_name: "WH/32", picking_state: "draft" },
+    };
+    let confirms = 0;
+    patchWithCleanup(rpc, {
+        async _rpc(route, params, settings) {
+            if (route === "/sgs/home/summary") return stock;
+            if (route === "/sgs/chat/send") {
+                return { ...proposalReply, data: { ...proposalReply.data, proposal: card } };
+            }
+            if (route === "/sgs/proposal/confirm") {
+                confirms++;
+                return { ...reply, data: {
+                    ...card, state: "pending", review_stock: true,
+                    source_stock: { on_hand: 10, reserved: 9, shortage: 3 },
+                } };
+            }
+            return super._rpc(route, params, settings);
+        },
+    });
+    const app = await mountWithCleanup(Dashboard);
+    await animationFrame();
+    const chat = app.env.services["sgs.chat_session"];
+    chat.state.live = true;
+    await click(".sgs-assistant-toggle");
+    await chat.send("Chuyển SKU-3 4 East West");
+    await animationFrame();
+    expect(".proposal-stock").toHaveText(/Thiếu 1/);
+    expect(".proposal-previous").toHaveText(/WH\/32/);
+    expect(".proposal-confirm").toHaveText(/Tạo thêm phiếu mới/);
+    expect(confirms).toBe(0);
+    await click(".proposal-confirm");
+    await animationFrame();
+    expect(confirms).toBe(1);
+    expect(".proposal-stock").toHaveText(/Thiếu 3/);
+    expect(".sgs-proposal-card.state-pending").toHaveCount(1);
+    await click(".proposal-adjust");
+    await animationFrame();
+    expect(chat.state.draft).toBe("Chuyển SKU-3 4 East West");
+});
+
 test("SGS20 - shows warehouse scope, locks confirm against double click and opens draft picking", async () => {
     const confirmHold = new Deferred();
     const rpcCalls = [];
@@ -421,6 +493,44 @@ test("SGS20 - expired proposal disables confirm and exposes status check", async
 
     expect(".sgs-proposal-card .proposal-confirm").toHaveCount(0);
     expect(".sgs-proposal-card .proposal-refresh").toHaveCount(1);
+});
+
+test("QA-04 - chat shows only approved transfer errors and keeps the input for correction", async () => {
+    const quantity = "Số lượng điều chuyển phải là số dương hợp lệ.";
+    const warehouses = "Kho nguồn và kho đích không được trùng nhau.";
+    const fallback = "Kiểm tra nội dung và chế độ Chat. Nếu phiên bản đã thay đổi, hãy tải lại trang trước khi gửi.";
+    const calls = [];
+    let response;
+    patchWithCleanup(rpc, {
+        async _rpc(route, params, settings) {
+            if (route === "/sgs/home/summary") return stock;
+            if (route !== "/sgs/chat/send") return super._rpc(route, params, settings);
+            calls.push(params.message);
+            return response;
+        },
+    });
+    const app = await mountWithCleanup(Dashboard);
+    await animationFrame();
+    const chat = app.env.services["sgs.chat_session"];
+    chat.state.live = true;
+    await click(".sgs-assistant-toggle");
+    await animationFrame();
+    const cases = [
+        ["Chuyển SKU-STD-01 0 WHA WHB", "INVALID_INPUT", quantity, quantity],
+        ["Chuyển SKU-STD-01 3 WHA WHA", "INVALID_INPUT", warehouses, warehouses],
+        ["Lỗi khác", "INVALID_INPUT", quantity + " Traceback: private details", fallback],
+        ["Đổi chế độ", "CHAT_MODE_CHANGED", warehouses, fallback],
+    ];
+    for (const [input, error_code, message, expected] of cases) {
+        response = { ...stock, status: "error", data: null, error_code, message };
+        await chat.send(input);
+        await animationFrame();
+        expect(".sgs-chat [role='alert']").toHaveText(expected);
+        expect(".sgs-chat textarea").toHaveValue(input);
+        expect(chat.state.entries.length).toBe(0);
+        expect(chat.state.busy).toBe(false);
+    }
+    expect(calls).toEqual(cases.map(([input]) => input));
 });
 
 test("SGS43 - a stale tab cannot silently retry a changed chat mode", async () => {

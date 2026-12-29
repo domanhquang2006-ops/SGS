@@ -84,15 +84,17 @@ sequenceDiagram
     U->>C: Gửi lệnh
     C->>O: chat.send
     O->>T: prepare_transfer_draft
-    T->>R: Tạo pending sau khi kiểm tra
-    R-->>C: Thẻ có số đề xuất và hạn
+    T->>R: Kiểm tra kho và dùng lại đề xuất còn hạn nếu trùng
+    R-->>C: Thẻ có số đề xuất, hạn, tồn nguồn và phiếu cũ nếu có
     alt Người dùng hủy
         C->>R: transfer.cancel
         R-->>C: cancelled
     else Người dùng xác nhận
         C->>R: transfer.confirm
         R->>R: Khóa, đọc lại, kiểm tra
-        alt Còn hợp lệ
+        alt Lượng thiếu tăng
+            R-->>C: pending, review_stock=true, chờ xác nhận lại
+        else Còn hợp lệ
             R->>P: Tạo picking và move
             P-->>R: ID phiếu và trạng thái draft
             R-->>C: succeeded
@@ -109,6 +111,7 @@ sequenceDiagram
 ```mermaid
 stateDiagram-v2
     [*] --> pending
+    pending --> pending : Xem lại khi lượng thiếu tăng
     pending --> cancelled : Hủy hoặc thay thế
     pending --> expired : Máy chủ xác định quá hạn
     pending --> processing : Nhận quyền xử lý
@@ -117,7 +120,8 @@ stateDiagram-v2
 ```
 
 - Chỉ trình duyệt đã xác thực gửi ID đề xuất tới ba đường dẫn `proposal`. Dùng `sgs_confirm_proposal`, `sgs_cancel_proposal`, `sgs_get_proposal_status` trên mô hình #21. Không tạo thêm bộ đường dẫn `transfer` trùng chức năng.
-- Máy chủ khóa, kiểm tra chủ sở hữu, công ty, quyền, hai kho, hạn và điều kiện nghiệp vụ hiện tại. Khi xác nhận thành công phải trả `succeeded` và `picking_state=draft` cùng ID và tên phiếu. Không diễn giải `confirmed` hay dữ liệu rỗng thành thành công.
+- Thẻ chứa `source_stock` gồm tồn thực, lượng đã giữ và lượng thiếu. Nếu có `previous`, hiển thị mã phiếu cũ và nút mở. Chỉ nút **Tạo thêm phiếu mới** xác nhận tạo thêm một nháp cho yêu cầu trùng.
+- Máy chủ khóa, kiểm tra chủ sở hữu, công ty, quyền, hai kho, hạn và tồn hiện tại. Nếu thiếu nhiều hơn, `pending` kèm `review_stock=true` yêu cầu người dùng xem lại, chưa có phiếu mới. Tạo thành công trả `succeeded` và `picking_state=draft` cùng ID và tên phiếu. Không diễn giải `confirmed` hay dữ liệu rỗng thành thành công.
 - Giao diện khóa theo ID đang xử lý (`PROPOSAL_BUSY`). Mất phản hồi khi ghi thì tra `transfer.status` trước khi tiếp tục (`STATUS_REQUIRED`). Nếu còn `processing`, tiếp tục chờ. Chỉ mở lại thao tác khi máy chủ trả `pending` với hạn còn hiệu lực. Trạng thái cuối khóa thao tác ghi (`PROPOSAL_CLOSED`).
 - Khi đọc lại một phiếu đã được xử lý tiếp trong Odoo, hiển thị trạng thái hiện tại. Dùng ID hợp lệ để mở phiếu. Không chạy hành động tùy ý từ phản hồi. Phiếu nháp không tự xác nhận hay cập nhật trực tiếp `stock.quant`.
 

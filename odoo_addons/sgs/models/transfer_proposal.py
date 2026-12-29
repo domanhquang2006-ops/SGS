@@ -6,6 +6,8 @@ from odoo.exceptions import AccessError, ValidationError
 
 
 class TransferProposal(models.Model):
+    """Keep the authenticated user's requested transfer and its single outcome."""
+
     _name = "sgs.transfer.proposal"
     _description = "SGS Transfer Proposal"
     _rec_name = "product_id"
@@ -57,6 +59,14 @@ class TransferProposal(models.Model):
         check_company=True, ondelete="restrict",
     )
     failure_code = fields.Char(readonly=True, copy=False)
+    request_key = fields.Char(readonly=True, copy=False)
+    previous_picking_id = fields.Many2one("stock.picking", readonly=True, copy=False,
+                                         check_company=True, ondelete="set null")
+    reviewed_shortage = fields.Float(readonly=True, copy=False)
+
+    _unique_request = models.Constraint(
+        "UNIQUE (request_key)", "This transfer request is already being prepared.",
+    )
 
     _distinct_warehouses = models.Constraint(
         "CHECK (source_warehouse_id <> destination_warehouse_id)",
@@ -122,7 +132,8 @@ class TransferProposal(models.Model):
 
     @api.model
     def _sgs_create_proposal(
-        self, *, product_id, source_warehouse_id, destination_warehouse_id, quantity
+        self, *, product_id, source_warehouse_id, destination_warehouse_id, quantity,
+        shortage=0.0,
     ):
         self.check_access("create")
         user = self.env.user
@@ -154,7 +165,31 @@ class TransferProposal(models.Model):
         if not product:
             raise AccessError(self.env._("Product unavailable."))
 
+        domain = [
+            ("user_id", "=", user.id), ("company_id", "=", company.id),
+            ("product_id", "=", product.id), ("product_uom_id", "=", product.uom_id.id),
+            ("source_warehouse_id", "=", source.id),
+            ("destination_warehouse_id", "=", destination.id), ("quantity", "=", qty),
+        ]
+        latest = self.search(domain, order="id desc", limit=1)
+        if latest.state == "pending" and not latest._is_expired():
+            return latest
+        if latest.state == "processing":
+            raise ValidationError(self.env._("Đề xuất đang được xử lý. Hãy kiểm tra trạng thái."))
+
+        # One successor per identical request, including simultaneous first requests.
+        # Legacy rows have a NULL key. Cancelled/expired attempts start a new generation.
+        key = (user.id, company.id, product.id, product.uom_id.id,
+               source.id, destination.id, qty, latest.id or 0)
+        previous = self.search(domain + [
+            ("state", "=", "succeeded"), ("picking_id.state", "!=", "cancel"),
+        ], order="id desc", limit=1).picking_id
+        if previous:
+            previous.check_access("read")
         return super().create([{
+            "request_key": ":".join(map(str, key)),
+            "previous_picking_id": previous.id,
+            "reviewed_shortage": shortage,
             "user_id": user.id,
             "company_id": company.id,
             "product_id": product.id,
@@ -167,6 +202,14 @@ class TransferProposal(models.Model):
             "picking_id": False,
             "failure_code": False,
         }])
+
+    def _sgs_review_shortage(self, shortage):
+        """Require another explicit click if the source has lost available stock."""
+        self.ensure_one()
+        if self.product_uom_id.compare(shortage, self.reviewed_shortage) <= 0:
+            return False
+        super().write({"reviewed_shortage": shortage})
+        return True
 
     def _sgs_plan_transition(self, event):
         self.ensure_one()

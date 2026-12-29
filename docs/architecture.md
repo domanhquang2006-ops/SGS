@@ -957,6 +957,18 @@ data khi thành công:
 Thời hạn khởi đầu đề xuất là 10 phút kể từ lúc máy chủ tạo đề xuất.
 Giao diện lấy thời hạn máy chủ trả về, không tự đặt lại khi tải trang.
 
+Máy chủ đối chiếu người dùng, công ty, biến thể, đơn vị, số lượng và cặp kho có thứ tự.
+Cùng yêu cầu đang chờ dùng lại mã và hạn cũ. Khóa duy nhất `request_key` gồm các giá trị
+trên cùng ID lần đề xuất trước để chặn hai giao dịch cùng sinh một lượt mới.
+Nếu đã có phiếu tương tự chưa hủy, thẻ có thêm `previous` gồm `picking_id`,
+`picking_name`, `picking_state`. Người dùng có thể mở phiếu hoặc chọn **Tạo thêm phiếu mới**.
+Câu “tạo lại phiếu đó” trong phiên dùng `transfer.status` của đề xuất gần nhất.
+
+`source_stock` gồm `on_hand`, `reserved`, `shortage` của kho nguồn theo mục 19.4.
+Lượng thiếu bằng phần dương của nhu cầu trừ tồn chưa giữ, làm tròn theo đơn vị sản phẩm.
+Khi xác nhận, máy chủ đọc lại tồn. Nếu thiếu nhiều hơn mức đã báo, kết quả có
+`state=pending`, `review_stock=true` và số mới để người dùng kiểm tra và xác nhận lại.
+
 ### 20.6. Xác nhận và hủy bằng giao diện
 
 Xác nhận tạo phiếu không được cung cấp như công cụ ghi tự do cho AI.
@@ -983,6 +995,14 @@ Hủy chỉ áp dụng cho đề xuất đang chờ xác nhận.
 bấm nút hủy đề xuất.
 
 ### 20.7. Giao dịch và kết quả ghi
+
+Phiếu do SGS tạo có `sgs_wait_full=True` và `move_type=one`. Sau khi nhân viên
+xác nhận phiếu trong Kho, Odoo hiển thị Waiting (`confirmed`) khi chưa giữ đủ,
+rồi Ready (`assigned`) khi giữ đủ. Với loại thao tác giữ hàng lúc xác nhận và
+tự giữ chỗ đang bật, nhập bổ sung kích hoạt phân bổ lại. Nếu giữ chỗ thủ công,
+nhân viên dùng Kiểm tra khả dụng. Tại Validate, SGS kiểm tra lượng yêu cầu và
+lượng đã giữ theo sản phẩm, vị trí nguồn, lô và kiện trên số tồn đã khóa.
+Phiếu chỉ hoàn tất khi đủ hàng, kể cả khi nhân viên sửa số lượng trên dòng.
 
 Khi xác nhận, `_perform_action` giữ khóa trên đề xuất, kiểm tra lại trạng thái và dùng điểm khôi phục khi tạo phiếu. `_sgs_transition` chỉ liên kết kết quả mới nếu phiếu và các dòng điều chuyển đều ở trạng thái nháp. Xem mục 19.9 và ba trường hợp POC-02.
 
