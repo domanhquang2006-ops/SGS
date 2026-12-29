@@ -170,9 +170,13 @@ test("SGS43 - ambiguous SKU cannot enter the composer", async () => {
 test("SGS menu - sidebar shows only the shortcuts Odoo grants", async () => {
     const app = await mountDashboard(data);
     expect(".sgs-rail .fa-users").toHaveCount(0);
+    expect(".sgs-rail .fa-shopping-cart").toHaveCount(0);
+    expect(".sgs-rail .fa-truck").toHaveCount(0);
     app.menu = {
         getApps: () => [],
         getAll: () => [
+            { id: 70, name: "Đơn mua hàng", xmlid: "sgs.menu_purchase_orders" },
+            { id: 73, name: "Phiếu nhập kho", xmlid: "sgs.menu_incoming_pickings" },
             { id: 71, name: "Quản lý người dùng", xmlid: "sgs.menu_users" },
             { id: 72, name: "Khác", xmlid: "stock.menu_stock_root" },
         ],
@@ -180,9 +184,13 @@ test("SGS menu - sidebar shows only the shortcuts Odoo grants", async () => {
     };
     app.navigate(1);
     await animationFrame();
+    expect(".sgs-rail .fa-shopping-cart").toHaveCount(1);
+    expect(".sgs-rail .fa-truck").toHaveCount(1);
     expect(".sgs-rail .fa-users").toHaveCount(1);
+    app.workspace.el.querySelector(".sgs-rail .fa-shopping-cart").parentElement.click();
+    app.workspace.el.querySelector(".sgs-rail .fa-truck").parentElement.click();
     app.workspace.el.querySelector(".sgs-rail .fa-users").parentElement.click();
-    expect.verifySteps(["menu 71"]);
+    expect.verifySteps(["menu 70", "menu 73", "menu 71"]);
 });
 
 test("SGS shell - sidebar stays on Odoo screens and hides on the dashboard", async () => {
