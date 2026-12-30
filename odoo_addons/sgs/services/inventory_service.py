@@ -1,6 +1,7 @@
 """Read stock in the caller's company, warehouses and record rules."""
 from math import isfinite
 
+from odoo.fields import Domain
 from odoo.exceptions import AccessError, ValidationError
 
 
@@ -12,13 +13,20 @@ def product_domain(env):
 
 
 def check_stock_scope(env):
-    # The MVP supports unrestricted or company-only read rules.
+    # Only accept known full-scope rules. Unexpected filters must fail closed.
     # A finer-grained domain might silently exclude stock from the totals.
     for name in ("stock.location", "stock.quant"):
         env[name].check_access("read")
         domain = env["ir.rule"]._compute_domain(name, "read")
         if domain.is_true():
             continue
+        if env.user.has_groups("sgs.group_sgs_warehouse,sgs.group_sgs_purchase"):
+            ids = env.user.allowed_warehouse_ids.ids
+            scope = (Domain("location_id.warehouse_id", "in", ids) if name == "stock.quant"
+                     else Domain("usage", "not in", ["internal", "view"]) | Domain("warehouse_id", "in", ids))
+            company = Domain("company_id", "in", env.companies.ids + [False])
+            if domain == (company & scope).optimize(env[name]):
+                continue
         terms = list(domain)
         if len(terms) == 1 and isinstance(terms[0], (tuple, list)):
             field, op, value = terms[0]

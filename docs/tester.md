@@ -263,6 +263,15 @@ chuỗi kết nối cơ sở dữ liệu ra cho AI hoặc người dùng.
 
 ## 9. Kiểm thử phân quyền và bảo vệ dữ liệu (`FR-AUTH-001..003`)
 
+### Hồi quy SGS-28 · TC-NFR-03, TC-SGS-006/012/017
+
+Chạy `--test-tags sgs_roles` khi nâng cấp và cài mới. Dùng tài khoản riêng cho
+từng vai trò. Thử đọc trường giá vốn ở form, API, export, lọc và tổng hợp.
+Kiểm tra Kho và Sales bị từ chối, Purchase và SCM đọc được. Đổi danh sách kho
+ngay trong phiên, đối chiếu Dashboard/Chat, kho và vị trí. Dùng PO và SO thật
+để kiểm tra Kho nhận và giao được, Sales và Purchase không tự duyệt phiếu kho.
+Thử gán chồng vai trò và kiểm tra hủy SO hoàn lại giữ chỗ.
+
 ### 9.1. Ma trận kiểm thử quyền 5 vai trò theo `srs.md` & `odoo_research.md`
 
 | Hành động | `ROLE-WH-STAFF` | `ROLE-SALES` | `ROLE-PURCHASE` | `ROLE-SCM-MGR` | `ROLE-ADMIN` |
