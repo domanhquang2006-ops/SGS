@@ -70,6 +70,13 @@ Việc nâng cấp không tự đoán vai trò của các tài khoản cũ.
 | Bán hàng | SO và đọc tồn đa kho trong công ty hiện tại. |
 | Nhân viên kho | Nhận, giao và ghi số đếm trong các kho được gán. |
 
+Khi Mua hàng sửa số lượng hoặc thêm dòng trên PO đã xác nhận, Odoo đồng bộ
+nhu cầu vào phiếu nhập còn mở. Đổi ngày dự kiến, đơn giá hoặc chiết khấu
+trên dòng PO cũng cập nhật dịch chuyển liên quan. Tồn thực tế chỉ tăng khi
+Kho xác nhận nhận hàng. Mua hàng và Bán hàng được mở phiếu trong phạm vi
+được phép để xem, không được sửa hay xác nhận trực tiếp. Form chỉ tải
+lô/serial trên dòng dịch chuyển cho người dùng có quyền Kho của Odoo.
+
 Nhóm `sgs.group_sgs_cost_viewer` bảo vệ giá vốn, tổng giá trị và định giá trên
 sản phẩm, lô, dịch chuyển và quants. Tài khoản quản trị mặc định được cấp một
 lần khi cài. Quyền mua gốc vẫn cho phép đọc giá trên PO và nhà cung cấp.

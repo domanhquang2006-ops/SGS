@@ -272,6 +272,20 @@ ngay trong phiên, đối chiếu Dashboard/Chat, kho và vị trí. Dùng PO v�
 để kiểm tra Kho nhận và giao được, Sales và Purchase không tự duyệt phiếu kho.
 Thử gán chồng vai trò và kiểm tra hủy SO hoàn lại giữ chỗ.
 
+Hồi quy QA #78 sau khi nâng cấp module `sgs`
+
+1. Bật quản lý lô/serial. Dùng Mua hàng tạo PO 5 sản phẩm có quản lý tồn
+   tại WH-CENTRAL và xác nhận. Trước khi nhận, sửa 5 → 8, lưu lại 8, giảm
+   xuống 3 rồi tăng lại 8. Đối chiếu sau mỗi lần lưu. Mã phiếu nhập giữ
+   nguyên, tổng nhu cầu đúng số vừa lưu, đã nhận bằng 0 và tồn chưa tăng.
+2. Mở trực tiếp phiếu nhập bằng Mua hàng và phiếu giao bằng Bán hàng.
+   Cả hai xem được chi tiết, không lỗi `stock.move.lot_ids`, không sửa
+   hoặc xác nhận phiếu được. Dùng Kho đúng phạm vi nhận 8 và đối chiếu
+   tồn tăng đúng 8. Kiểm tra Kho vẫn dùng được lô/serial với hàng có theo dõi.
+3. Trên PO khác đã xác nhận và chưa nhận hàng, thử đổi ngày dự kiến,
+   đơn giá, chiết khấu, thêm dòng rồi hủy. Kiểm tra dịch chuyển đồng bộ
+   và phiếu nhập bị hủy. Ghi mã PO, mã phiếu, số lượng và commit vào #78.
+
 ### 9.1. Ma trận kiểm thử quyền 5 vai trò theo `srs.md` & `odoo_research.md`
 
 | Hành động | `ROLE-WH-STAFF` | `ROLE-SALES` | `ROLE-PURCHASE` | `ROLE-SCM-MGR` | `ROLE-ADMIN` |

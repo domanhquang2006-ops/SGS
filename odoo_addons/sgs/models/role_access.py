@@ -148,6 +148,23 @@ class PurchaseLine(models.Model):
     price_tax = fields.Float(groups=_BUY)
     amount_to_invoice_at_date = fields.Float(groups=_BUY)
 
+    def _create_or_update_picking(self):
+        # purchase_stock also calls this for new lines on confirmed orders.
+        return _inside(_from_order, super()._create_or_update_picking)
+
+    def _update_move_date_deadline(self, new_date):
+        return _inside(_from_order, super()._update_move_date_deadline, new_date)
+
+    def write(self, vals):
+        """Allow purchase_stock to reprice open moves within a PO line edit."""
+        # Odoo 19 writes the price directly in write(), without a private hook.
+        # Never run relational commands (especially move_ids) in this scope.
+        if ({"price_unit", "discount"} & vals.keys()
+                and vals.keys() <= {"price_unit", "discount", "product_qty", "date_planned"}
+                and self.env.user.has_group("sgs.group_sgs_purchase")):
+            return _inside(_from_order, super().write, vals)
+        return super().write(vals)
+
 
 class SaleOrder(models.Model):
     """Preserve the standard reservation and cancellation workflows."""
@@ -182,6 +199,9 @@ class StockMove(StockAccess, CostAccess, models.Model):
     """Protect valuation details, including the explanations containing costs."""
 
     _inherit = "stock.move"
+    # The embedded picking list requests even hidden serial tags. Computing
+    # them requires stock.lot read access, including for untracked products.
+    lot_ids = fields.Many2many(groups="stock.group_stock_user")
     value = fields.Monetary(groups=_COST)
     remaining_value = fields.Monetary(groups=_COST)
     value_manual = fields.Monetary(groups=_COST)

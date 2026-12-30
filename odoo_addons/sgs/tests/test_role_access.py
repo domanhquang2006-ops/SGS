@@ -1,3 +1,7 @@
+from datetime import timedelta
+
+from lxml import etree
+
 from odoo import Command
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
@@ -91,13 +95,106 @@ class TestRoleAccess(TransactionCase):
         self.warehouse.with_env(self.env).write({"allowed_warehouse_ids": [Command.set([self.other.id])]})
         self.assertEqual(self.warehouse.env["stock.warehouse"].search([]), self.other)
 
-    def test_purchase_receipt_and_delivery(self):
-        """Purchase confirms, warehouse receives and ships without viewing cost."""
+    def _confirmed_po(self, qty=5):
         po = self.purchase.env["purchase.order"].create({
             "partner_id": self.vendor.id,
-            "order_line": [Command.create({"product_id": self.product.id, "product_qty": 4})],
+            "order_line": [Command.create({"product_id": self.product.id, "product_qty": qty})],
         })
         po.button_confirm()
+        return po
+
+    def test_confirmed_po_quantity(self):
+        """QA #78: changing a confirmed order must reuse the outstanding receipt."""
+        po = self._confirmed_po()
+        receipt = po.picking_ids
+        receipt.ensure_one()
+        for qty in (8, 8, 3, 8):
+            po.write({"order_line": [Command.update(po.order_line.id, {"product_qty": qty})]})
+            self.assertEqual(po.picking_ids, receipt)
+            moves = receipt.move_ids.filtered(lambda m: m.state not in ("cancel", "done"))
+            self.assertEqual(sum(moves.mapped("product_uom_qty")), qty)
+            self.assertEqual(po.order_line.qty_received, 0)
+        with self.assertRaises(AccessError):
+            receipt.move_ids.with_context(sgs_from_order=True).write({"quantity": 1})
+        with self.assertRaises(AccessError):
+            receipt.button_validate()
+        receipt.with_user(self.warehouse).button_validate()
+        self.assertEqual(po.order_line.qty_received, 8)
+        self.assertEqual(warehouse_totals(self.warehouse.env, self.wh.id, self.product)[self.product.id], [8, 0])
+
+    def test_confirmed_po_line_sync(self):
+        """A buyer can reschedule, reprice, add a line and cancel through the PO."""
+        po = self._confirmed_po()
+        line = po.order_line
+        planned = line.date_planned + timedelta(days=2)
+        line.write({"date_planned": planned})
+        self.assertEqual(line.move_ids.date_deadline, planned)
+        line.write({"price_unit": 200, "discount": 10})
+        self.assertEqual(line.move_ids.price_unit, line._get_stock_move_price_unit())
+        po.write({"order_line": [Command.create({"product_id": self.product.id, "product_qty": 2})]})
+        self.assertEqual(len(po.picking_ids), 1)
+        self.assertEqual(sum(po.picking_ids.move_ids.mapped("product_uom_qty")), 7)
+        po.button_cancel()
+        self.assertEqual(po.picking_ids.state, "cancel")
+
+    def test_po_cannot_edit_stock_directly(self):
+        """Nested move commands must never inherit the private order scope."""
+        line = self._confirmed_po().order_line
+        move = line.move_ids
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            line.write({"product_qty": 8, "price_unit": 120,
+                        "move_ids": [Command.update(move.id, {"quantity": 1})]})
+        self.assertEqual(line.product_qty, 5)
+        with self.assertRaises(AccessError):
+            move.write({"price_unit": 100})
+
+    def test_picking_form_lot_access(self):
+        """Opening a receipt or delivery must not request inaccessible serials."""
+        for role in (self.purchase, self.sales, self.warehouse):
+            role.with_env(self.env).write({
+                "group_ids": [Command.link(self.env.ref("stock.group_production_lot").id)],
+            })
+        receipt = self._confirmed_po().picking_ids
+        so = self.sales.env["sale.order"].create({
+            "warehouse_id": self.wh.id, "partner_id": self.vendor.id,
+            "order_line": [Command.create({"product_id": self.product.id, "product_uom_qty": 2})],
+        })
+        so.action_confirm()
+        for picking in (receipt, so.picking_ids):
+            with self.subTest(model=picking.picking_type_code):
+                form = etree.fromstring(picking.get_view(view_type="form")["arch"])
+                columns = form.xpath("//field[@name='move_ids']/list/field/@name")
+                self.assertIn("product_id", columns)
+                self.assertNotIn("lot_ids", columns)
+                self.assertFalse(picking.env["stock.lot"].has_access("read"))
+                spec = {name: {} for name in form.xpath("//field[not(ancestor::field)]/@name")}
+                spec["move_ids"] = {"fields": {name: {} for name in columns}}
+                data = picking.web_read(spec)
+                self.assertEqual(data[0]["move_ids"][0]["product_id"], self.product.id)
+                self.assertFalse(picking.has_access("write"))
+                with self.assertRaises(AccessError):
+                    picking.button_validate()
+                operational = picking.with_user(self.warehouse)
+                self.assertIn('name="lot_ids"', operational.get_view(view_type="form")["arch"])
+                self.assertEqual(operational.move_ids.read(["lot_ids"])[0]["lot_ids"], [])
+
+    def test_tracked_receipt(self):
+        """Receiving staff can still record a lot after the buyer changes demand."""
+        self.product.tracking = "lot"
+        po = self._confirmed_po()
+        po.order_line.product_qty = 8
+        receipt = po.picking_ids.with_user(self.warehouse)
+        receipt.move_ids.move_line_ids.lot_name = "LOT-QA78"
+        receipt.button_validate()
+        self.assertEqual(receipt.state, "done")
+        self.assertEqual(receipt.move_ids.lot_ids.name, "LOT-QA78")
+        self.assertEqual(po.order_line.qty_received, 8)
+        with self.assertRaises(AccessError):
+            po.picking_ids.move_ids.read(["lot_ids"])
+
+    def test_purchase_receipt_and_delivery(self):
+        """Purchase confirms, warehouse receives and ships without viewing cost."""
+        po = self._confirmed_po(4)
         receipt = po.picking_ids.with_user(self.warehouse)
         with self.assertRaises(AccessError):
             po.picking_ids.button_validate()
