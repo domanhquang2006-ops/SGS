@@ -67,6 +67,7 @@ class TestRoleAccess(TransactionCase):
             with self.assertRaises(AccessError):
                 role.env["stock.quant"].action_apply_inventory()
             self.assertNotIn('name="standard_price"', product.get_view(view_type="form")["arch"])
+            self.assertNotIn('name="standard_price_uom"', product.product_tmpl_id.get_view(view_type="form")["arch"])
         for role in (self.purchase, self.scm_manager):
             self.assertEqual(self.product.with_user(role).standard_price, 123)
 
@@ -80,6 +81,11 @@ class TestRoleAccess(TransactionCase):
                 warehouse_totals(role.env, self.other.id, self.product)
             self.assertEqual(warehouse_totals(role.env, self.wh.id, self.product), {})
             self.assertEqual(SgsDashboard()._response(role.env, {})["status"], "ok")
+        foreign = self.env["res.company"].create({"name": "SGS Other Company"})
+        foreign_wh = self.env["stock.warehouse"].search([("company_id", "=", foreign.id)], limit=1)
+        self.assertTrue(foreign_wh)
+        with self.assertRaises(AccessError):
+            warehouse_totals(self.sales.env, foreign_wh.id, self.product)
         self.assertIn(self.other, self.sales._sgs_visible_warehouses())
         self.assertEqual(warehouse_totals(self.sales.env, self.other.id, self.product), {})
         self.warehouse.with_env(self.env).write({"allowed_warehouse_ids": [Command.set([self.other.id])]})
@@ -97,6 +103,8 @@ class TestRoleAccess(TransactionCase):
             po.picking_ids.button_validate()
         with self.assertRaises(AccessError):
             po.order_line.with_user(self.warehouse).read(["price_unit"])
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            receipt.write({"location_dest_id": self.other.lot_stock_id.id})
         receipt.move_ids.quantity = 4
         receipt.button_validate()
         self.assertEqual(receipt.state, "done")

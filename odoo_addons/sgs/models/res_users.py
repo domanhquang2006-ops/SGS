@@ -136,7 +136,6 @@ class ResUsers(models.Model):
 
     def _sgs_check_warehouse_access(self, warehouse_id):
         self._sgs_check_chat_access()
-        user = self.env.user
         if type(warehouse_id) is not int or warehouse_id <= 0:
             raise AccessError(self.env._("Warehouse access denied."))
 

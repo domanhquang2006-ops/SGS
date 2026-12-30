@@ -45,6 +45,14 @@ class StockAccess:
             return self, lambda: AccessError(self.env._("Bạn chỉ được xem dữ liệu kho."))
         return super()._check_access(operation)
 
+    def write(self, vals):
+        """Recheck edited locations as Odoo checks write rules on the old record."""
+        result = super().write(vals)
+        if ({"location_id", "location_dest_id", "picking_type_id"} & vals.keys()
+                and not self.env.su and self.env.user.has_groups("sgs.group_sgs_warehouse,sgs.group_sgs_purchase")):
+            self.check_access("write")
+        return result
+
 
 class ProductCostAccess(CostAccess):
     """Remove implicit cost dependencies added by the purchase form postprocessor."""
@@ -57,7 +65,12 @@ class ProductCostAccess(CostAccess):
         result = super().get_view(view_id, view_type, **options)
         if view_type == "form" and not self._has_field_access(self._fields["standard_price"], "read"):
             arch = etree.fromstring(result["arch"])
-            for field in arch.xpath("//field[@name='standard_price']"):
+            # Remove the label and its row as a unit so taxes and category
+            # stay aligned after the protected field was stripped by Odoo.
+            for field in arch.xpath(
+                "//field[@name='standard_price'] | //label[@for='standard_price']"
+                " | //div[@name='standard_price_uom']"
+            ):
                 field.getparent().remove(field)
             for field in arch.xpath("//field[@name='seller_ids' or @name='variant_seller_ids']"):
                 field.set("context", field.get("context", "{}").replace("'default_price': standard_price, ", ""))
