@@ -7,6 +7,7 @@
         "security/ir.model.access.csv",
         "security/transfer_rules.xml",
         "data/warehouse_phase2_data.xml",
+        "data/valuation_category_data.xml",
         "views/res_users_views.xml",
         "views/dashboard.xml",
     ],
