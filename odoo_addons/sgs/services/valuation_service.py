@@ -5,7 +5,7 @@ removed in Odoo 19.0):
 - product.product: standard_price, avg_cost, total_value, qty_available, cost_method, valuation
 - stock.move: value, remaining_qty, remaining_value, is_in, is_out
 
-Runs strictly under caller `env.user` (no `.sudo()` calls).
+Runs strictly under caller `env.user` without privilege escalation.
 """
 from __future__ import annotations
 
