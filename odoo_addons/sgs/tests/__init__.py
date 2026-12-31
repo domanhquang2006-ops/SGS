@@ -16,3 +16,4 @@ from . import test_purchase_inbound
 from . import test_valuation_fifo_avco
 from . import test_sales_stock
 from . import test_sales_concurrency
+from . import test_inventory_adjustment

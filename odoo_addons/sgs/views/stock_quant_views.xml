@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_stock_quant_tree_inventory_editable_sgs" model="ir.ui.view">
+        <field name="name">stock.quant.inventory.list.editable.sgs</field>
+        <field name="model">stock.quant</field>
+        <field name="inherit_id" ref="stock.view_stock_quant_tree_inventory_editable"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/button[@name='action_apply_all']" position="attributes">
+                <attribute name="groups">sgs.group_sgs_scm_manager</attribute>
+            </xpath>
+            <xpath expr="//header/button[@name='stock.action_stock_inventory_adjustement_name']" position="attributes">
+                <attribute name="groups">sgs.group_sgs_scm_manager</attribute>
+            </xpath>
+            <xpath expr="//button[@name='action_apply_inventory']" position="attributes">
+                <attribute name="groups">sgs.group_sgs_scm_manager</attribute>
+            </xpath>
+            <xpath expr="//field[@name='inventory_diff_quantity']" position="after">
+                <field name="sgs_adjustment_reason" string="Lý do chênh lệch" optional="show"
+                       placeholder="Nhập lý do khi có chênh lệch..."/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_stock_quant_tree_editable_sgs" model="ir.ui.view">
+        <field name="name">stock.quant.list.editable.sgs</field>
+        <field name="model">stock.quant</field>
+        <field name="inherit_id" ref="stock.view_stock_quant_tree_editable"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='inventory_quantity_auto_apply']" position="attributes">
+                <attribute name="readonly">1</attribute>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="stock_inventory_adjustment_name_form_view_sgs" model="ir.ui.view">
+        <field name="name">stock.inventory.adjustment.name.form.view.sgs</field>
+        <field name="model">stock.inventory.adjustment.name</field>
+        <field name="inherit_id" ref="stock.stock_inventory_adjustment_name_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='inventory_adjustment_name']" position="attributes">
+                <attribute name="string">Lý do chênh lệch kiểm kê</attribute>
+                <attribute name="placeholder">Nhập lý do chênh lệch (bắt buộc nếu dòng kiểm kê chưa có lý do)...</attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>
