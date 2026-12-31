@@ -494,6 +494,25 @@ của tester, nằm ngoài RTM của `srs.md`**, nhằm phủ `FR-AUTH-003` và 
 | `TC-AI2-04` | `FR-AI-005`, `FR-AUTH-003`, `NFR-03` | Tra cứu trạng thái đơn (`PO`/`SO`) qua AI *(chưa có thiết kế tool, chờ chốt thiết kế)* | Trả đúng trạng thái đơn theo quyền `env.user`; không lộ giá vốn nhập cho `ROLE-WH-STAFF`/`ROLE-SALES` | `Blocked` *(chờ chốt thiết kế tool)* |
 | `TC-AI2-05` | `FR-AI-005`, `NFR-01`, `NFR-02` | Tạo đề xuất nháp `Orderpoint` qua AI *(chưa có thiết kế tool, chờ chốt thiết kế)* | Chỉ `ROLE-SCM-MGR` được tạo đề xuất chờ Confirm; Confirm tạo tối đa 1 `stock.warehouse.orderpoint` nháp, không tự áp dụng ngoài xác nhận | `Blocked` *(chờ chốt thiết kế tool)* |
 
+#### SGS-33 · Kiểm tra giao diện quét trước khi tích hợp SGS-34
+
+Chạy nhóm `@sgs` trên `/web/tests` với DB thử. Các ca trong
+[`scanner.test.js`](../odoo_addons/sgs/static/tests/scanner.test.js) giả lập RPC.
+Kiểm tra thêm trên trình duyệt ở 1190, 960, 720 và 390 px.
+
+| Điều kiện và thao tác | Kết quả mong đợi |
+| --- | --- |
+| Vào SGS với Kho và SCM, thử Sales và Purchase qua menu và `/odoo/sgs-barcode` | Kho và SCM thấy mục quét. Sales và Purchase bị chặn cả khi vào trực tiếp. |
+| Mở phiếu có hàng giữ chỗ nhưng chưa quét. Quét liên tiếp hai mã giống nhau có số 0 đầu, mỗi mã kết thúc bằng Enter | Tiến độ ban đầu bằng 0. Gửi đúng hai lần theo thứ tự, hiển thị số thực hiện máy chủ trả về. |
+| Giữ một nhãn trong khung hình, bật camera lần nữa, sau đó thử từ chối quyền | Mỗi lần bật nhận tối đa một mã. Camera tắt sau khi nhận. Có thể nhập tay khi bị từ chối. |
+| Quét sai SKU, vượt nhu cầu, mất kết nối trong khi gửi, tải lại và thử thu hồi quyền | Lỗi nghiệp vụ giữ số cũ. Mất phản hồi tạm dừng và tải lại bằng lệnh đọc. Mất quyền ẩn dữ liệu phiếu. |
+| Mở kiểm kê và quét thêm một sản phẩm | Hiện số đếm, không áp giới hạn nhu cầu của phiếu giao và không có nút duyệt chênh lệch. |
+
+Khi có SGS-34, chạy TC-BAR-01..04 với thiết bị và dữ liệu thật, gồm hai
+chặng Transit, giới hạn kho/công ty và quyền duyệt của SGS-30. Ghi bằng
+chứng số lượng trước/sau và thời gian từ nhận mã tới hiển thị kết quả
+theo NFR-04 (≤ 2 giây) cho từng luồng.
+
 ### 12.3. Kiểm chứng Yêu cầu Phi chức năng (`NFR-01` đến `NFR-05` trong `srs.md`)
 
 *(Các ca `TC-NFR-01..05` là **ca bổ sung của tester, nằm ngoài RTM của `srs.md`**.)*

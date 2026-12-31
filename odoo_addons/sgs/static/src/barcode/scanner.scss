@@ -1,0 +1,85 @@
+.sgs-workspace.sgs-scanner {
+    --ink: #1d3045;
+    --muted: #596b80;
+    --line: #e2e7ee;
+    --accent: #087770;
+    color: var(--ink);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    overflow: auto;
+    overflow-wrap: anywhere;
+
+    main { width: 100%; max-width: 900px; margin: 0 auto; padding: 28px 22px; }
+    header, .scan-title, .scan-heading, .scan-entry, .scan-line {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    header { margin-bottom: 22px; }
+    h1, h2 { margin: 0; font-weight: 650; color: var(--ink); }
+    h1 { font-size: 26px; letter-spacing: -.5px; }
+    h2 { font-size: 18px; }
+    .scan-heading > i {
+        background: var(--accent); color: white; padding: 12px;
+        border-radius: 12px; font-size: 24px;
+    }
+    span { display: block; color: var(--muted); margin-top: 3px; }
+    button, input {
+        font: inherit; min-height: 44px; padding: 9px 15px;
+        border-radius: 8px; border: 1px solid #b3becb; color: var(--ink); background: white;
+    }
+    button {
+        font-weight: 600; white-space: nowrap;
+        &:hover { border-color: var(--accent); color: var(--accent); }
+        &:disabled { opacity: .55; }
+    }
+    input { flex: 1; min-width: 0; }
+    input::placeholder { color: var(--muted); opacity: 1; }
+    .fa-check-circle { margin-right: 4px; }
+    :focus-visible { outline: 3px solid #3384b9; outline-offset: 2px; }
+    .primary, .blank button {
+        background: var(--accent); border-color: var(--accent); color: white;
+        &:hover { background: #075e59; color: white; }
+    }
+    .scan-card, .blank {
+        background: white; border: 1px solid var(--line); border-radius: 14px;
+        padding: 22px; margin-bottom: 18px;
+    }
+    .scan-open label { display: block; font-weight: 600; margin: 20px 0 9px; }
+    .scan-tabs {
+        display: inline-flex; padding: 4px; border-radius: 10px; background: #f3f6fa;
+        button { border: 0; color: var(--muted); background: transparent; }
+        [aria-pressed="true"] { color: var(--accent); background: white; box-shadow: 0 1px 3px #10283c24; }
+    }
+    .scan-title { margin-bottom: 18px; }
+    .scan-camera { height: 42vh; max-height: 360px; overflow: hidden; margin-bottom: 14px; background: #10283c; }
+    [role="status"], .scan-error { margin-top: 14px; font-weight: 550; }
+    .scan-error, .blank[role="alert"] span { color: #9e372e; }
+    .blank button { margin-top: 12px; }
+    .scan-success, .fa-check-circle, strong { color: var(--accent); }
+    .scan-lines {
+        padding: 0; overflow: hidden;
+        .scan-title { margin: 0; padding: 18px 22px; }
+    }
+    .scan-line {
+        padding: 16px 22px; border-top: 1px solid var(--line);
+        &.last-scan { background: #f3f6fa; box-shadow: inset 4px 0 var(--accent); }
+    }
+    .scan-quantity { flex: 0 0 38%; text-align: right; }
+    progress {
+        display: block; width: 100%; height: 8px; margin-top: 7px;
+        appearance: none; border: none; border-radius: 4px; overflow: hidden;
+        background: var(--line); accent-color: var(--accent);
+        &::-webkit-progress-bar { background: var(--line); }
+        &::-webkit-progress-value { background: var(--accent); }
+        &::-moz-progress-bar { background: var(--accent); }
+    }
+    @media (max-width: 720px) {
+        main { padding: 16px 12px; }
+        h1 { font-size: 21px; }
+        h2 { font-size: 16px; }
+        .scan-heading > i { display: none; }
+        .scan-card:not(.scan-lines), .scan-line, .scan-lines .scan-title { padding: 14px; }
+        .scan-entry { flex-wrap: wrap; gap: 9px; }
+        input { flex-basis: 100%; font-size: 16px; }
+        .scan-entry button { flex: 1; }
+    }
+}

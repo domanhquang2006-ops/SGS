@@ -16,6 +16,13 @@
               action="stock.method_action_picking_tree_internal" groups="stock.group_stock_user"/>
     <menuitem id="menu_inventory_adjustments" name="Kiểm kê tồn kho" parent="menu_sgs_root" sequence="5"
               action="stock.action_view_inventory_tree" groups="stock.group_stock_user"/>
+    <record id="action_barcode" model="ir.actions.client">
+        <field name="name">Quét mã vạch</field>
+        <field name="tag">sgs.barcode</field>
+        <field name="path">sgs-barcode</field>
+    </record>
+    <menuitem id="menu_barcode" name="Quét mã vạch" parent="menu_sgs_root" sequence="6"
+              action="action_barcode" groups="sgs.group_sgs_warehouse,sgs.group_sgs_scm_manager"/>
     <menuitem id="menu_users" name="Quản lý người dùng" parent="menu_sgs_root" sequence="90"
               action="base.action_res_users" groups="base.group_erp_manager"/>
     <record id="asset_primary_variables" model="ir.asset">
