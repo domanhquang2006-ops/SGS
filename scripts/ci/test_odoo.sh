@@ -19,7 +19,7 @@ db="$project-db"
 web="$project-web"
 logs=$(mktemp -d)
 cleanup() {
-    docker rm -fv "$web" "$db" >/dev/null 2>&1 || true
+    docker ps -aq --filter "network=$project" | xargs -r docker rm -fv >/dev/null 2>&1 || true
     docker volume rm "$project-files" >/dev/null || true
     docker network rm "$project" >/dev/null || true
 }
@@ -54,10 +54,14 @@ run_suite() {
         return 1
     fi
 }
+# The upgrade chain uses its own database, so it runs beside the fresh install.
+(
+    run_suite baseline "$base/odoo_addons" sgs_upgrade -i
+    run_suite upgrade "$addon" sgs_upgrade -u
+    run_suite repeat "$addon" sgs_upgrade -u
+) &
+upgrade_chain=$!
 run_suite fresh "$addon" "$fresh" -i
-run_suite baseline "$base/odoo_addons" sgs_upgrade -i
-run_suite upgrade "$addon" sgs_upgrade -u
-run_suite repeat "$addon" sgs_upgrade -u
 
 docker run --rm -i "${odoo[@]}" -v "$addon:/mnt/extra-addons:ro" -e SGS_TEST_PASS odoo:19.0 \
     odoo shell -d "$fresh" --no-http <<'PY' | tee "$logs/poc.log"
@@ -70,6 +74,8 @@ env.cr.commit()
 PY
 test "$(grep -c '^POC-02 .*stock unchanged' "$logs/poc.log")" -eq 3
 
+# HOOT has a time limit, so let the upgrade chain finish first.
+wait "$upgrade_chain"
 docker run -d --name "$web" "${odoo[@]}" -v "$addon:/mnt/extra-addons:ro" -p 127.0.0.1::8069 \
     odoo:19.0 odoo -d "$fresh" --db-filter="^$fresh$" --max-cron-threads=0 >/dev/null
 url="http://$(docker port "$web" 8069/tcp)"
