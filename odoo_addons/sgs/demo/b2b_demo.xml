@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="b2b_vendor_a" model="res.partner">
+            <field name="name">SGS • NCC An Phú</field>
+            <field name="is_company" eval="True"/>
+            <field name="supplier_rank">1</field>
+        </record>
+        <record id="b2b_vendor_b" model="res.partner">
+            <field name="name">SGS • NCC Bình Minh</field>
+            <field name="is_company" eval="True"/>
+            <field name="supplier_rank">1</field>
+        </record>
+        <record id="b2b_supermarket" model="res.partner">
+            <field name="name">SGS • Siêu thị Phố Xanh</field>
+            <field name="is_company" eval="True"/>
+            <field name="customer_rank">1</field>
+        </record>
+        <record id="b2b_online" model="res.partner">
+            <field name="name">SGS • TMĐT Chợ Mây</field>
+            <field name="is_company" eval="True"/>
+            <field name="customer_rank">1</field>
+        </record>
+
+        <record id="b2b_fifo" model="product.product">
+            <field name="name">SGS Máy xay mini</field>
+            <field name="default_code">SKU-FIFO-01</field>
+            <field name="barcode">8936000001087</field>
+            <field name="type">consu</field>
+            <field name="is_storable" eval="True"/>
+            <field name="company_id" ref="base.main_company"/>
+            <field name="uom_id" ref="uom.product_uom_unit"/>
+            <field name="categ_id" ref="product_category_sgs_fifo"/>
+            <field name="list_price">150000</field>
+        </record>
+        <record id="b2b_price_fifo_a" model="product.supplierinfo">
+            <field name="partner_id" ref="b2b_vendor_a"/>
+            <field name="product_id" ref="b2b_fifo"/>
+            <field name="price">100000</field>
+            <field name="delay">3</field>
+        </record>
+        <record id="b2b_price_fifo_b" model="product.supplierinfo">
+            <field name="partner_id" ref="b2b_vendor_b"/>
+            <field name="product_id" ref="b2b_fifo"/>
+            <field name="price">120000</field>
+            <field name="delay">2</field>
+        </record>
+
+        <record id="b2b_avco" model="product.product">
+            <field name="name">SGS Thùng bánh gạo</field>
+            <field name="default_code">SKU-AVCO-01</field>
+            <field name="barcode">8936000001094</field>
+            <field name="type">consu</field>
+            <field name="is_storable" eval="True"/>
+            <field name="company_id" ref="base.main_company"/>
+            <field name="uom_id" ref="uom.product_uom_unit"/>
+            <field name="categ_id" ref="product_category_sgs_avco"/>
+            <field name="list_price">150000</field>
+        </record>
+        <record id="b2b_price_avco_a" model="product.supplierinfo">
+            <field name="partner_id" ref="b2b_vendor_a"/>
+            <field name="product_id" ref="b2b_avco"/>
+            <field name="price">100000</field>
+            <field name="delay">3</field>
+        </record>
+        <record id="b2b_price_avco_b" model="product.supplierinfo">
+            <field name="partner_id" ref="b2b_vendor_b"/>
+            <field name="product_id" ref="b2b_avco"/>
+            <field name="price">120000</field>
+            <field name="delay">2</field>
+        </record>
+
+        <record id="b2b_po_a" model="purchase.order">
+            <field name="partner_id" ref="b2b_vendor_a"/>
+            <field name="partner_ref">SGS-B2B-A</field>
+        </record>
+        <record id="b2b_po_b" model="purchase.order">
+            <field name="partner_id" ref="b2b_vendor_b"/>
+            <field name="partner_ref">SGS-B2B-B</field>
+        </record>
+    </data>
+</odoo>

@@ -472,6 +472,25 @@ Trong bảng dưới đây, **`TC-SGS-001..012`** ánh xạ trực tiếp với 
 
 Xem [bài kiểm thử tự động](../odoo_addons/sgs/tests/test_phase2_warehouses.py). Kiểm tra phiếu do trợ lý tạo theo các ca 007a–010b ở mục 12.1.
 
+#### SGS-31
+
+Chạy theo [hướng dẫn demo B2B](sgs-team.md#dữ-liệu-b2b-cho-sgs-31).
+Đối chiếu `FR-PROD-001`, `FR-WH-001` và `NFR-05` trên DB riêng của script.
+
+| Ca | Thao tác | Kết quả mong đợi |
+| --- | --- | --- |
+| 31a | Reset rồi kiểm tra đối tác, danh mục, mã vạch và phiếu nhập | Có 2 NCC, 2 khách, 2 SKU lưu kho có mã vạch riêng, 2 đơn mua đã nhận đủ 10 đơn vị mỗi SKU mỗi lần, đơn giá lần lượt 100.000 và 120.000 VND. |
+| 31b | Đối chiếu phiếu xuất và nhận qua Transit | Mỗi SKU có hai cặp phiếu liên kết. WHC/WHHN/WHHCM/Transit lần lượt là 12/5/3/0, đã giữ bằng 0. |
+| 31c | Nâng cấp từ DB demo SGS-23 rồi nâng cấp tiếp. Thử điều chuyển hết 12 đơn vị FIFO từ WHC sang WHHN rồi nâng cấp lại | XML ID và số phiếu ổn định sau lần nạp đầu. Sau giao dịch, FIFO có tồn 0/17/3/0, AVCO vẫn 12/5/3/0. |
+| 31d | Cài và nâng cấp trên DB tắt demo. Thử chạy reset thiếu `--confirm-reset` | DB tắt demo không có bản ghi mẫu B2B. Script từ chối reset thiếu xác nhận. |
+| 31e | Cài hoặc nâng cấp DB có demo dùng USD. Sau đó thử reset DB VND với `ODOO_PORT=18088` và dùng cùng cổng để mở web | DB USD không phát sinh SKU, bảng giá, PO hoặc phiếu kho B2B. DB VND nạp đủ dữ liệu. Web demo truy cập ở cổng đã chọn. |
+
+Trên bản demo vừa reset, kiểm tra hai SKU dùng nhóm hàng FIFO và AVCO của
+SGS-29. Dùng khách siêu thị hoặc TMĐT để bán 12 đơn vị mỗi SKU từ WHC.
+Đối chiếu theo `TC-VAL-01..04` cùng SGS-32. FIFO có giá vốn xuất 1.240.000,
+tồn trị giá 960.000. AVCO có giá vốn xuất 1.320.000, tồn trị giá 880.000.
+Mỗi SKU còn 8 đơn vị, gồm 5 tại HN và 3 tại HCM.
+
 Trong bảng dưới đây, các mã `TC-PUR-01..03`, `TC-SAL-01..03`,
 `TC-BAR-01..04`, `TC-REO-01..03`, `TC-VAL-01..04` bám theo cột `Mã Test`
 tại mục 6 của [srs.md](./srs.md) và các task `SGS-27`, `SGS-32`, `SGS-37`

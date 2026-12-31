@@ -14,7 +14,7 @@
         "views/sale_order_views.xml",
         "views/stock_quant_views.xml",
     ],
-    "demo": ["demo/warehouse_demo.xml", "demo/product_demo.xml"],
+    "demo": ["demo/warehouse_demo.xml", "demo/product_demo.xml", "demo/b2b_bootstrap.xml"],
     "assets": {
         "web.assets_backend": [
             "sgs/static/src/core/contracts.js",
