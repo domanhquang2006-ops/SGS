@@ -175,3 +175,20 @@ Nền đã có phân quyền #10, nghiệp vụ điều chuyển #21, dịch v�
 | [Chrome và HOOT](../scripts/ci/test_hoot.mjs) | 49/49 gồm 13 bài dịch vụ, 11 Dashboard và 25 Chat. Đọc báo cáo trình duyệt và đối chiếu số bài đã đăng ký |
 
 CI dùng DB tạm và phản hồi nhà cung cấp mô phỏng. Cần nghiệm thu riêng trên năm máy, đo hiệu năng và kiểm tra nhà cung cấp thực trước khi đưa ra kết luận về môi trường vận hành. Workflow này không tự triển khai. Xem [quy trình nhánh cá nhân → staging → main](sgs-team.md).
+
+## Đơn bán đa kho SGS-25 · FR-SAL-001/002
+
+Trong Bán hàng → Báo giá, chọn **Kho xuất** cạnh khách hàng. Các cột Thực tế,
+Đã giữ và Khả dụng trên dòng hàng dùng đơn vị bán của dòng đó. Chỉ tính hàng
+của công ty tại vị trí nội bộ đang hoạt động dưới vị trí tồn của kho. Khả dụng
+bằng thực tế trừ đã giữ. Giá trị âm được giữ nguyên. Đổi kho hoặc sản phẩm để
+xem lại trước khi xác nhận. Đây là số liệu tại thời điểm đọc.
+
+Dùng chế độ giữ chỗ khi xác nhận của kho SGS và chính sách giao từng phần.
+Xác nhận SO tạo phiếu giao theo quy tắc Odoo. Chưa có hàng thì phiếu chờ
+(`confirmed`). Nếu có một phần, giao lượng đã giữ và chọn tạo Backorder.
+Khi hàng về, kiểm tra khả dụng trên phần còn lại rồi giao tiếp. Hủy trước giao
+giải phóng giữ chỗ. Máy chủ khóa và đối chiếu tồn theo sản phẩm, vị trí, lô,
+kiện và công ty lúc xuất. Tồn phải đủ cho mọi giữ chỗ, kể cả các đơn khác.
+Điều chuyển AI của SGS-23 vẫn yêu cầu đủ toàn bộ. Quy tắc giao SO không áp
+dụng cho phiếu độc lập dùng để tạo dữ liệu thử tồn âm của MVP.

@@ -33,6 +33,14 @@ def check_stock_scope(env):
 def warehouse_totals(env, warehouse_id, products):
     """Return only matching products. An empty result is valid after checking access."""
     wh = env.user._sgs_check_warehouse_access(warehouse_id)
+    return stock_totals(env, wh, products)
+
+
+def stock_totals(env, wh, products):
+    """Aggregate company-owned internal stock after caller-specific warehouse checks."""
+    wh.check_access("read")
+    if not wh.active or wh.company_id != env.company:
+        raise AccessError(env._("Kho không hoạt động hoặc không thuộc công ty hiện tại."))
     check_stock_scope(env)
     root = wh.lot_stock_id
     if not root or not root.active or root.usage != "internal" or root.company_id != env.company:
