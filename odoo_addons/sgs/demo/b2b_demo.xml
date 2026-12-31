@@ -79,8 +79,4 @@
             <field name="partner_ref">SGS-B2B-B</field>
         </record>
     </data>
-    <!-- Existing demo DBs also need the initial receipts on their first upgrade. -->
-    <data noupdate="0">
-        <function model="product.product" name="_sgs_setup_b2b_demo"/>
-    </data>
 </odoo>

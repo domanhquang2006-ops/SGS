@@ -73,7 +73,8 @@ for sku in ('fifo', 'avco'):
 
 def compose(*args, source=None, capture=False):
     """Run Compose only against the local demo project and its own PostgreSQL."""
-    env = dict(os.environ, POSTGRES_HOST="db", POSTGRES_PORT="5432", ODOO_PORT="18082")
+    env = dict(os.environ, POSTGRES_HOST="db", POSTGRES_PORT="5432")
+    env.setdefault("ODOO_PORT", "18082")
     result = subprocess.run(
         [*COMPOSE, *args], cwd=ROOT, env=env, check=True,
         input=source, encoding="utf-8", stdout=subprocess.PIPE if capture else None,

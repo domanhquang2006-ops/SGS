@@ -111,9 +111,10 @@ python scripts/demo_b2b.py reset --confirm-reset
 Nhập mật khẩu mới cho tài khoản Odoo `admin` khi được hỏi. Khi tự động hóa,
 truyền mật khẩu qua biến môi trường `SGS_DEMO_PASSWORD` của tiến trình.
 Script khởi tạo công ty Việt Nam, cài `l10n_vn` và `sgs`, rồi nạp các tệp
-demo của SGS trong một giao dịch. Cách này giữ VND cho hai đơn mua.
-Khi cài SGS bằng trình quản lý module trên DB demo khác, đơn giá dùng
-tiền tệ của công ty trên DB đó.
+demo của SGS trong một giao dịch. Dữ liệu B2B, gồm bảng giá và hai đơn mua,
+chỉ nạp khi công ty của WH-CENTRAL dùng VND. Khi cài hoặc nâng cấp trên DB
+demo dùng USD hay tiền tệ khác, SGS bỏ qua việc tạo dữ liệu B2B mới.
+Các chứng từ đã có từ bản demo trước được giữ nguyên.
 
 Demo mới dùng hai nhóm hàng FIFO và AVCO do SGS-29 cấu hình. Khi nâng cấp,
 Odoo giữ nguyên dữ liệu và nhóm hàng của sản phẩm demo đã có.
@@ -126,6 +127,11 @@ $b2b = @("-p", "sgs31-demo", "-f", "docker-compose.yml", "-f", "docker-compose.t
 $env:ODOO_PORT = "18082"
 docker compose @b2b up -d --wait web
 ```
+
+Nếu cổng mặc định đang được dùng, đặt `$env:ODOO_PORT = "18088"` trước khi
+chạy lệnh trên và mở Odoo ở cổng đã chọn. Script dùng cùng biến môi trường.
+Reset khởi động lại web nếu dịch vụ đã chạy trước đó. Với DB mới, chạy lệnh
+Compose ở trên để mở giao diện sau khi reset.
 
 Khi cập nhật code, dùng `upgrade` để chạy `-u sgs` và in số dư hiện tại.
 Script tạm dừng rồi khởi động lại dịch vụ web của demo nếu đang chạy.

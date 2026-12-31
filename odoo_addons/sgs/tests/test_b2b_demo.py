@@ -8,6 +8,12 @@ from ..services.valuation_service import reconcile_valuation
 class TestB2BDemo(TransactionCase):
     """Check demo data, stock routes and compatibility with SGS-29 valuation."""
 
+    def setUp(self):
+        super().setUp()
+        central = self.env.ref("sgs.warehouse_wh_central")
+        if central.company_id.currency_id != self.env.ref("base.VND"):
+            self.skipTest("B2B purchases and opening stock are available only in VND demo databases")
+
     def test_b2b_catalog_and_receipts(self):
         """The same two SKUs must be received once from each supplier at its quoted price."""
         for channel in ("supermarket", "online"):
@@ -97,3 +103,20 @@ class TestB2BDemo(TransactionCase):
                 self.assertTrue(data["balanced"])
                 self.assertEqual((data["total_in_qty"], data["total_out_qty"], data["remaining_qty"]), (20, 12, 8))
                 self.assertEqual((data["total_cogs_value"], data["remaining_value"]), (cogs, remaining))
+
+
+@tagged("post_install", "-at_install", "sgs", "sgs_b2b_demo")
+class TestB2BDemoCurrency(TransactionCase):
+    """A generic Odoo demo database must stay free of priced VND fixtures."""
+
+    def test_non_vnd_demo_skips_catalog_and_purchases(self):
+        company = self.env.ref("sgs.warehouse_wh_central").company_id
+        if company.currency_id == self.env.ref("base.VND"):
+            self.skipTest("Requires an Odoo demo company in a currency other than VND")
+        self.env["product.product"]._sgs_setup_b2b_demo()
+        self.assertFalse(self.env["ir.model.data"].search_count([
+            ("module", "=", "sgs"), ("name", "=like", "b2b_%"),
+        ]))
+        self.assertFalse(self.env["purchase.order"].search_count([
+            ("partner_ref", "in", ("SGS-B2B-A", "SGS-B2B-B")),
+        ]))

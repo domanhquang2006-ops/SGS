@@ -483,6 +483,7 @@ Chạy theo [hướng dẫn demo B2B](sgs-team.md#dữ-liệu-b2b-cho-sgs-31).
 | 31b | Đối chiếu phiếu xuất và nhận qua Transit | Mỗi SKU có hai cặp phiếu liên kết. WHC/WHHN/WHHCM/Transit lần lượt là 12/5/3/0, đã giữ bằng 0. |
 | 31c | Nâng cấp từ DB demo SGS-23 rồi nâng cấp tiếp. Thử điều chuyển hết 12 đơn vị FIFO từ WHC sang WHHN rồi nâng cấp lại | XML ID và số phiếu ổn định sau lần nạp đầu. Sau giao dịch, FIFO có tồn 0/17/3/0, AVCO vẫn 12/5/3/0. |
 | 31d | Cài và nâng cấp trên DB tắt demo. Thử chạy reset thiếu `--confirm-reset` | DB tắt demo không có bản ghi mẫu B2B. Script từ chối reset thiếu xác nhận. |
+| 31e | Cài hoặc nâng cấp DB có demo dùng USD. Sau đó thử reset DB VND với `ODOO_PORT=18088` và dùng cùng cổng để mở web | DB USD không phát sinh SKU, bảng giá, PO hoặc phiếu kho B2B. DB VND nạp đủ dữ liệu. Web demo truy cập ở cổng đã chọn. |
 
 Trên bản demo vừa reset, kiểm tra hai SKU dùng nhóm hàng FIFO và AVCO của
 SGS-29. Dùng khách siêu thị hoặc TMĐT để bán 12 đơn vị mỗi SKU từ WHC.

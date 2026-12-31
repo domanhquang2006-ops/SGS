@@ -1,5 +1,6 @@
 from odoo import Command, api, models
 from odoo.exceptions import UserError
+from odoo.tools.convert import convert_file
 
 
 class ProductProduct(models.Model):
@@ -11,6 +12,14 @@ class ProductProduct(models.Model):
     def _sgs_setup_b2b_demo(self):
         """Receive two purchases and distribute both SKUs once, in the caller's transaction."""
         central = self.env.ref("sgs.warehouse_wh_central")
+        company = central.company_id
+        if company.currency_id != self.env.ref("base.VND"):
+            return
+
+        self = self.with_company(company)
+        # Prices in this fixture are VND. Load the records only after checking
+        # the currency, and preserve existing noupdate records on replay.
+        convert_file(self.env, "sgs", "demo/b2b_demo.xml", {}, mode="update", noupdate=True)
         products = self.env.ref("sgs.b2b_fifo") | self.env.ref("sgs.b2b_avco")
         orders = self.env.ref("sgs.b2b_po_a") | self.env.ref("sgs.b2b_po_b")
         # An existing order or any stock history means the sample has already been used.
