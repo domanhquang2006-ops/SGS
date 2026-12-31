@@ -12,5 +12,6 @@ from . import test_ai_providers
 from . import test_mvp_qa
 from . import test_phase2_warehouses
 from . import test_purchase_inbound
+from . import test_valuation_fifo_avco
 from . import test_sales_stock
 from . import test_sales_concurrency

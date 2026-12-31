@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- SGS-29 (FR-VAL-001 / BR-02): Parallel FIFO & AVCO product categories on Odoo 19.0.
+             Verified in POC-04: Odoo 19 property_valuation uses 'periodic' / 'real_time'. -->
+        <record id="product_category_sgs_fifo" model="product.category">
+            <field name="name">SGS - Hàng hóa định giá FIFO</field>
+            <field name="property_cost_method">fifo</field>
+            <field name="property_valuation">periodic</field>
+        </record>
+
+        <record id="product_category_sgs_avco" model="product.category">
+            <field name="name">SGS - Hàng hóa định giá AVCO</field>
+            <field name="property_cost_method">average</field>
+            <field name="property_valuation">periodic</field>
+        </record>
+    </data>
+</odoo>
