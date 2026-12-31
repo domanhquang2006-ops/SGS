@@ -263,6 +263,36 @@ chuỗi kết nối cơ sở dữ liệu ra cho AI hoặc người dùng.
 
 ## 9. Kiểm thử phân quyền và bảo vệ dữ liệu (`FR-AUTH-001..003`)
 
+### Hồi quy SGS-28 · TC-NFR-03, TC-SGS-006/012/017
+
+Chạy `--test-tags sgs_roles` khi nâng cấp và cài mới. Dùng tài khoản riêng cho
+từng vai trò. Thử đọc trường giá vốn ở form, API, export, lọc và tổng hợp.
+Kiểm tra Kho và Sales bị từ chối, Purchase và SCM đọc được. Đổi danh sách kho
+ngay trong phiên, đối chiếu Dashboard/Chat, kho và vị trí. Dùng PO và SO thật
+để kiểm tra Kho nhận và giao được, Sales và Purchase không tự duyệt phiếu kho.
+Thử gán chồng vai trò và kiểm tra hủy SO hoàn lại giữ chỗ.
+
+Hồi quy QA #78 sau khi nâng cấp module `sgs`
+
+1. Bật quản lý lô/serial. Dùng Mua hàng tạo PO 5 sản phẩm có quản lý tồn
+   tại WH-CENTRAL và xác nhận. Trước khi nhận, sửa 5 → 8, lưu lại 8, giảm
+   xuống 3 rồi tăng lại 8. Đối chiếu sau mỗi lần lưu. Mã phiếu nhập giữ
+   nguyên, tổng nhu cầu đúng số vừa lưu, đã nhận bằng 0 và tồn chưa tăng.
+2. Mở trực tiếp phiếu nhập bằng Mua hàng và phiếu giao bằng Bán hàng.
+   Cả hai xem được chi tiết, không lỗi `stock.move.lot_ids`, không sửa
+   hoặc xác nhận phiếu được. Dùng Kho đúng phạm vi nhận 8 và đối chiếu
+   tồn tăng đúng 8. Kiểm tra Kho vẫn dùng được lô/serial với hàng có theo dõi.
+3. Trên PO khác đã xác nhận và chưa nhận hàng, thử đổi ngày dự kiến,
+   đơn giá, chiết khấu, thêm dòng rồi hủy. Kiểm tra dịch chuyển đồng bộ
+   và phiếu nhập bị hủy. Ghi mã PO, mã phiếu, số lượng và commit vào #78.
+4. Dùng bảng giá nhà cung cấp có hai bậc (dưới 5 và từ 5 trở lên).
+   Xác nhận PO 4 sản phẩm rồi sửa 4 → 5 ngay trên form. Lưu được đơn giá
+   tự tính theo bậc mới và phiếu nhập còn mở có nhu cầu 5.
+5. Xác nhận PO khác với 4 sản phẩm. Kho nhận 2 và tạo Backorder cho 2 còn
+   lại. Mua hàng mở lại PO, chỉ sửa số lượng từ 4 → 6 rồi lưu. Phiếu đã
+   hoàn thành vẫn nhận 2, tồn vẫn là 2 và Backorder cũ có nhu cầu 4. Lưu
+   lại 6 không tạo thêm phiếu. Kho nhận tiếp 4 để đối chiếu tổng nhận 6.
+
 ### 9.1. Ma trận kiểm thử quyền 5 vai trò theo `srs.md` & `odoo_research.md`
 
 | Hành động | `ROLE-WH-STAFF` | `ROLE-SALES` | `ROLE-PURCHASE` | `ROLE-SCM-MGR` | `ROLE-ADMIN` |

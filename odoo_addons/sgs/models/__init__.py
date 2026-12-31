@@ -1,4 +1,5 @@
 from . import res_users
+from . import role_access
 from . import ir_http
 from . import transfer_proposal
 from . import product_product

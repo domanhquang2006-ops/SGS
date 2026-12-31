@@ -5,6 +5,7 @@
     "data": [
         "security/sgs_groups.xml",
         "security/ir.model.access.csv",
+        "security/role_rules.xml",
         "security/transfer_rules.xml",
         "data/warehouse_phase2_data.xml",
         "views/res_users_views.xml",

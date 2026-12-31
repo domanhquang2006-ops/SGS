@@ -56,9 +56,38 @@ flowchart TD
 
 **Vì sao hai kết quả có thể khác?** Bảng lọc sản phẩm lưu kho đang hoạt động, mã bắt đầu bằng `SKU-`, đơn vị cái và không theo dõi lô. Ô tìm trực tiếp ưu tiên mã chính xác, sau đó tìm gần đúng theo mã hoặc tên. Công cụ Chat có thể tìm sản phẩm hợp lệ ngoài bộ lọc của bảng. So sánh bằng cùng ID sản phẩm, kho, công ty và thời điểm.
 
+## Phân quyền SGS-28 · FR-AUTH-003
+
+Sau khi nâng cấp SGS, mở Cài đặt → Người dùng → Quyền truy cập. Chọn một vai trò
+SGS cho từng tài khoản. Kiểm tra lại nhóm Odoo cũ và danh sách kho trước khi lưu.
+Việc nâng cấp không tự đoán vai trò của các tài khoản cũ.
+
+| Vai trò | Phạm vi |
+| --- | --- |
+| Quản trị SGS | Quản lý người dùng, mua, bán và kho. Cấp riêng quyền giá vốn và duyệt AI khi cần. |
+| Quản lý SCM | Mua, bán, vận hành kho và giá vốn. Duyệt AI trong các kho đã gán. |
+| Mua hàng | PO, giá nhà cung cấp, giá vốn và tồn trong các kho được gán. Cần gán WH-CENTRAL để nhận về tổng kho. |
+| Bán hàng | SO và đọc tồn đa kho trong công ty hiện tại. |
+| Nhân viên kho | Nhận, giao và ghi số đếm trong các kho được gán. |
+
+Khi Mua hàng sửa số lượng hoặc thêm dòng trên PO đã xác nhận, Odoo đồng bộ
+nhu cầu vào phiếu nhập còn mở. Đổi ngày dự kiến, đơn giá hoặc chiết khấu
+trên dòng PO cũng cập nhật dịch chuyển liên quan. Tồn thực tế chỉ tăng khi
+Kho xác nhận nhận hàng. Mua hàng và Bán hàng được mở phiếu trong phạm vi
+được phép để xem, không được sửa hay xác nhận trực tiếp. Form chỉ tải
+lô/serial trên dòng dịch chuyển cho người dùng có quyền Kho của Odoo.
+
+Nhóm `sgs.group_sgs_cost_viewer` bảo vệ giá vốn, tổng giá trị và định giá trên
+sản phẩm, lô, dịch chuyển và quants. Tài khoản quản trị mặc định được cấp một
+lần khi cài. Quyền mua gốc vẫn cho phép đọc giá trên PO và nhà cung cấp.
+Không cấp quyền mua, quản trị hoặc xem giá vốn cho vai trò Kho/Bán hàng.
+Khi Odoo xác nhận hoặc hoàn thành dịch chuyển, chỉ quy trình nội bộ được
+tính giá trị. Cờ từ RPC không mở được quyền này. Dashboard và Chat kiểm tra
+cùng một danh sách kho. Quyền duyệt không mở quyền xem đề xuất người khác.
+
 ## 4. Giới hạn quyền và công cụ AI
 
-- `models/res_users.py` và `security/sgs_groups.xml` kiểm tra người dùng nội bộ, nhóm Chat User và danh sách `allowed_warehouse_ids` trong công ty phù hợp. Quyền truy cập dữ liệu kho gốc của Odoo vẫn có hiệu lực. Nhóm quản lý quyền `base.group_erp_manager` mới được chỉnh danh sách kho qua tài khoản thông thường.
+- `models/res_users.py` và `security/sgs_groups.xml` kiểm tra người dùng nội bộ, nhóm Chat User và phạm vi kho theo vai trò trong công ty phù hợp. Quyền truy cập dữ liệu kho gốc của Odoo vẫn có hiệu lực. Nhóm quản lý quyền `base.group_erp_manager` mới được chỉnh danh sách kho qua tài khoản thông thường.
 - Draft Transfer Approver kế thừa Chat User. Người duyệt cần quyền cả hai kho. `security/ir.model.access.csv` và `security/transfer_rules.xml` giới hạn đề xuất theo người sở hữu và công ty. Quyền duyệt không cho phép xác nhận thay người khác.
 - `services/chat_orchestrator.py` giới hạn bốn vòng gọi công cụ. Kết quả `ok` chứa dữ liệu, `needs_input` yêu cầu bổ sung thông tin hoặc chọn lại, `error` báo lỗi. Dùng `correlation_id` để đối chiếu khi có sự cố. Không ghi khóa, thông tin đăng nhập hay toàn bộ hội thoại vào báo cáo lỗi.
 - `services/ai_adapter.py` chọn `ai/demo.py` cho bản nhóm. Ở chế độ trực tuyến, Gemini là đầu nối chính. Grok chỉ dự phòng khi được bật và cấu hình, trong phần thời gian còn lại của cùng yêu cầu. Đọc `services/prompts.py`, `providers/` và `ai/` khi thay đổi cách trao đổi với nhà cung cấp.
