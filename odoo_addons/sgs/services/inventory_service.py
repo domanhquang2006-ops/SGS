@@ -1,6 +1,7 @@
 """Read stock in the caller's company, warehouses and record rules."""
 from math import isfinite
 
+from odoo.fields import Domain
 from odoo.exceptions import AccessError, ValidationError
 
 
@@ -12,13 +13,20 @@ def product_domain(env):
 
 
 def check_stock_scope(env):
-    # The MVP supports unrestricted or company-only read rules.
+    # Only accept known full-scope rules. Unexpected filters must fail closed.
     # A finer-grained domain might silently exclude stock from the totals.
     for name in ("stock.location", "stock.quant"):
         env[name].check_access("read")
         domain = env["ir.rule"]._compute_domain(name, "read")
         if domain.is_true():
             continue
+        if env.user.has_groups("sgs.group_sgs_warehouse,sgs.group_sgs_purchase"):
+            ids = env.user.allowed_warehouse_ids.ids
+            scope = (Domain("location_id.warehouse_id", "in", ids) if name == "stock.quant"
+                     else Domain("usage", "not in", ["internal", "view"]) | Domain("warehouse_id", "in", ids))
+            company = Domain("company_id", "in", env.companies.ids + [False])
+            if domain == (company & scope).optimize(env[name]):
+                continue
         terms = list(domain)
         if len(terms) == 1 and isinstance(terms[0], (tuple, list)):
             field, op, value = terms[0]
@@ -33,6 +41,14 @@ def check_stock_scope(env):
 def warehouse_totals(env, warehouse_id, products):
     """Return only matching products. An empty result is valid after checking access."""
     wh = env.user._sgs_check_warehouse_access(warehouse_id)
+    return stock_totals(env, wh, products)
+
+
+def stock_totals(env, wh, products):
+    """Aggregate company-owned internal stock after caller-specific warehouse checks."""
+    wh.check_access("read")
+    if not wh.active or wh.company_id != env.company:
+        raise AccessError(env._("Kho không hoạt động hoặc không thuộc công ty hiện tại."))
     check_stock_scope(env)
     root = wh.lot_stock_id
     if not root or not root.active or root.usage != "internal" or root.company_id != env.company:

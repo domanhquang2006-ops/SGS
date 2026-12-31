@@ -35,12 +35,8 @@ class SgsDashboard(http.Controller):
         }
 
     def _summary(self, env, identifiers=False):
-        user = env.user
         company = env.company.id
-        warehouses = env["stock.warehouse"].search([
-            ("id", "in", user.allowed_warehouse_ids.ids),
-            ("company_id", "=", company), ("active", "=", True),
-        ], order="name, id")
+        warehouses = env.user._sgs_visible_warehouses()
         if not warehouses:
             return {"warehouses": [], "products": []}
 

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="rule_scope_stock_warehouse" model="ir.rule">
+        <field name="name">SGS · stock.warehouse · Kho được gán</field>
+        <field name="model_id" ref="stock.model_stock_warehouse"/>
+        <field name="groups" eval="[Command.link(ref('group_sgs_warehouse')), Command.link(ref('group_sgs_purchase'))]"/>
+        <field name="domain_force">[('id', 'in', user.allowed_warehouse_ids.ids)]</field>
+    </record>
+    <record id="rule_scope_stock_location" model="ir.rule">
+        <field name="name">SGS · stock.location · Kho được gán</field>
+        <field name="model_id" ref="stock.model_stock_location"/>
+        <field name="groups" eval="[Command.link(ref('group_sgs_warehouse')), Command.link(ref('group_sgs_purchase'))]"/>
+        <field name="domain_force">['|', ('usage', 'not in', ['internal', 'view']), ('warehouse_id', 'in', user.allowed_warehouse_ids.ids)]</field>
+    </record>
+    <record id="rule_scope_stock_quant" model="ir.rule">
+        <field name="name">SGS · stock.quant · Kho được gán</field>
+        <field name="model_id" ref="stock.model_stock_quant"/>
+        <field name="groups" eval="[Command.link(ref('group_sgs_warehouse')), Command.link(ref('group_sgs_purchase'))]"/>
+        <field name="domain_force">[('location_id.warehouse_id', 'in', user.allowed_warehouse_ids.ids)]</field>
+    </record>
+    <record id="rule_scope_report_stock_quantity" model="ir.rule">
+        <field name="name">SGS · report.stock.quantity · Kho được gán</field>
+        <field name="model_id" ref="stock.model_report_stock_quantity"/>
+        <field name="groups" eval="[Command.link(ref('group_sgs_warehouse')), Command.link(ref('group_sgs_purchase'))]"/>
+        <field name="domain_force">[('warehouse_id', 'in', user.allowed_warehouse_ids.ids)]</field>
+    </record>
+    <record id="rule_scope_stock_picking_type" model="ir.rule">
+        <field name="name">SGS · stock.picking.type · Kho được gán</field>
+        <field name="model_id" ref="stock.model_stock_picking_type"/>
+        <field name="groups" eval="[Command.link(ref('group_sgs_warehouse')), Command.link(ref('group_sgs_purchase'))]"/>
+        <field name="domain_force">[('warehouse_id', 'in', user.allowed_warehouse_ids.ids)]</field>
+    </record>
+    <record id="rule_scope_stock_picking" model="ir.rule">
+        <field name="name">SGS · stock.picking · Kho được gán</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="groups" eval="[Command.link(ref('group_sgs_warehouse')), Command.link(ref('group_sgs_purchase'))]"/>
+        <field name="domain_force">[('picking_type_id.warehouse_id', 'in', user.allowed_warehouse_ids.ids), ('location_id.warehouse_id', 'in', user.allowed_warehouse_ids.ids + [False]), ('location_dest_id.warehouse_id', 'in', user.allowed_warehouse_ids.ids + [False])]</field>
+    </record>
+    <record id="rule_scope_stock_move" model="ir.rule">
+        <field name="name">SGS · stock.move · Kho được gán</field>
+        <field name="model_id" ref="stock.model_stock_move"/>
+        <field name="groups" eval="[Command.link(ref('group_sgs_warehouse')), Command.link(ref('group_sgs_purchase'))]"/>
+        <field name="domain_force">[('location_id.warehouse_id', 'in', user.allowed_warehouse_ids.ids + [False]), ('location_dest_id.warehouse_id', 'in', user.allowed_warehouse_ids.ids + [False]), '|', ('location_id.warehouse_id', 'in', user.allowed_warehouse_ids.ids), ('location_dest_id.warehouse_id', 'in', user.allowed_warehouse_ids.ids)]</field>
+    </record>
+    <record id="rule_scope_stock_move_line" model="ir.rule">
+        <field name="name">SGS · stock.move.line · Kho được gán</field>
+        <field name="model_id" ref="stock.model_stock_move_line"/>
+        <field name="groups" eval="[Command.link(ref('group_sgs_warehouse')), Command.link(ref('group_sgs_purchase'))]"/>
+        <field name="domain_force">[('location_id.warehouse_id', 'in', user.allowed_warehouse_ids.ids + [False]), ('location_dest_id.warehouse_id', 'in', user.allowed_warehouse_ids.ids + [False]), '|', ('location_id.warehouse_id', 'in', user.allowed_warehouse_ids.ids), ('location_dest_id.warehouse_id', 'in', user.allowed_warehouse_ids.ids)]</field>
+    </record>
+</odoo>

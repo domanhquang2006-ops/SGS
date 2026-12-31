@@ -69,10 +69,7 @@ def get_ai_adapter(env):
     if not is_configured():
         return None
     env.user._sgs_check_chat_access()
-    warehouses = env["stock.warehouse"].search([
-        ("id", "in", env.user.allowed_warehouse_ids.ids),
-        ("company_id", "=", env.company.id), ("active", "=", True),
-    ])
+    warehouses = env.user._sgs_visible_warehouses()
     return AIAdapter({w.code: w.id for w in warehouses})
 
 

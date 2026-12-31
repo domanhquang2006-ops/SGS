@@ -1,5 +1,6 @@
 from . import common
 from . import test_auth
+from . import test_role_access
 from . import test_dashboard
 from . import test_chat_availability
 from . import test_transfer_proposal
@@ -12,3 +13,5 @@ from . import test_mvp_qa
 from . import test_phase2_warehouses
 from . import test_purchase_inbound
 from . import test_valuation_fifo_avco
+from . import test_sales_stock
+from . import test_sales_concurrency
