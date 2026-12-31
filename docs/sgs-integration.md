@@ -221,3 +221,60 @@ giải phóng giữ chỗ. Máy chủ khóa và đối chiếu tồn theo sản 
 kiện và công ty lúc xuất. Tồn phải đủ cho mọi giữ chỗ, kể cả các đơn khác.
 Điều chuyển AI của SGS-23 vẫn yêu cầu đủ toàn bộ. Quy tắc giao SO không áp
 dụng cho phiếu độc lập dùng để tạo dữ liệu thử tồn âm của MVP.
+
+## SGS-33 · Quét mã vạch bằng Odoo 19 Community
+
+Vào **SGS → Quét mã vạch** với vai trò Kho hoặc Quản lý SCM. Chọn **Phiếu kho**
+và nhập mã phiếu, hoặc **Kiểm kê** và nhập mã vị trí. Quét USB HID kết thúc
+bằng Enter hoặc nhập tay và bấm **Ghi nhận**. Mỗi lần bật **Camera** nhận một
+mã rồi đóng luồng hình. Cần quyền camera và HTTPS hoặc localhost. Odoo Web
+cung cấp bộ đọc cùng ZXing dự phòng.
+
+### Giao tiếp đề xuất với SGS-34
+
+SGS-33 gọi qua `sgs.call`. Phản hồi giả lập chỉ dùng trong kiểm thử. Khi chưa
+có controller SGS-34, mở phiếu thật sẽ báo dịch vụ chưa sẵn sàng. Cần đối
+chiếu các trường sau với SGS-34 trước khi tích hợp.
+
+| Lệnh | Đường dẫn đề xuất | Tham số |
+| --- | --- | --- |
+| `barcode.open` (đọc) | `/sgs/barcode/open` | `scope` là `picking` hoặc `inventory`, `reference` là mã phiếu hoặc vị trí trong công ty hiện tại |
+| `barcode.scan` (ghi) | `/sgs/barcode/scan` | `scope`, `id` do lệnh mở trả về, `barcode` dạng chuỗi giữ số 0 ở đầu |
+
+Phản hồi SGS gồm `status`, `data`, `error_code`, `message`, `correlation_id`.
+Khi thành công, `data` gồm `id`, `reference`, `warehouse`, `operation`
+(`incoming`, `outgoing`, `internal`, `inventory`) và toàn bộ `lines`.
+Mỗi dòng gồm `id`, `sku`, `name`, `uom`, `done`, `demand`. Lệnh quét trả thêm
+`line_id` để đánh dấu dòng vừa quét. Dùng `done` đã thực hiện theo máy chủ,
+tách riêng lượng giữ chỗ. Kiểm kê trả số đã đếm và `demand = null`.
+Phiếu có nhiều đơn vị tính hiển thị tổng số dòng đủ hàng.
+
+Ví dụ với phiếu xuất đã giữ đủ 5 hộp, trước khi quét lần đầu `done` vẫn là 0.
+Gửi `{"scope":"picking","id":4,"barcode":"00123"}` đến `barcode.scan`.
+Sau khi ghi nhận một hộp, phản hồi dự kiến như sau.
+
+```json
+{
+  "status": "ok",
+  "data": {
+    "id": 4, "reference": "WHC/OUT/04", "warehouse": "WHC", "operation": "outgoing",
+    "line_id": 7,
+    "lines": [
+      {"id": 7, "sku": "SKU-7", "name": "Trà", "uom": "Hộp", "done": 1, "demand": 5}
+    ]
+  },
+  "error_code": null, "message": "", "correlation_id": "example-scan-1"
+}
+```
+
+Với `barcode.open`, gửi `{"scope":"picking","reference":"WHC/OUT/04"}` và
+trả cùng cấu trúc, bỏ trường `line_id`. Mỗi dòng có ID riêng, kể cả khi
+trùng SKU. Trình duyệt kiểm tra đúng các trường trên, từ chối dữ liệu thừa
+và yêu cầu tải lại khi kết quả quét không khớp phiếu. Lỗi nghiệp vụ trả
+`status = "error"`, `data = null` và mã lỗi trong `error_code`.
+
+SGS-34 cần kiểm tra tài khoản, công ty, kho, trạng thái và dòng hàng trong
+mỗi lệnh. Các lỗi `BARCODE_NOT_FOUND`, `WRONG_SKU`, `EXCEEDS_DEMAND` giữ
+nguyên tiến độ. Khi mất phản hồi, dùng **Tải lại số lượng** để đối chiếu
+trước khi quét tiếp. Nút này chỉ đọc. Xác nhận phiếu và duyệt kiểm kê
+thực hiện ở màn hình nghiệp vụ tương ứng.

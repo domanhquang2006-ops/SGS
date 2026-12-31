@@ -43,6 +43,7 @@ export class SgsRail extends Component {
             ["sgs.menu_incoming_pickings", "truck"],
             ["sgs.menu_transfers", "file-text-o"],
             ["sgs.menu_inventory_adjustments", "check-square-o"],
+            ["sgs.menu_barcode", "barcode"],
             ["sgs.menu_users", "users"],
         ];
         const byXmlid = new Map((this.props.menu?.getAll() || []).map(menu => [menu.xmlid, menu]));

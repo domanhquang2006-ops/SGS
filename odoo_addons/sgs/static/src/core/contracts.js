@@ -176,7 +176,7 @@ function transferData(operation) {
 
 // A feature may define its own parser without editing the service.
 // validateOutput receives the exact normalized params used for this RPC.
-export function defineContract(validateInput, parseOk, parseNeedsInput = null) {
+export function defineContract(validateInput, parseOk, parseNeedsInput = null, extraErrors = []) {
     return Object.freeze({
         validateInput,
         validateOutput(result, params) {
@@ -184,7 +184,7 @@ export function defineContract(validateInput, parseOk, parseNeedsInput = null) {
             const { status, data, error_code, message, correlation_id } = result;
             check(typeof message === "string" && text(correlation_id));
             if (status === "error") {
-                check(data === null && ERROR_CODES.has(error_code));
+                check(data === null && (ERROR_CODES.has(error_code) || extraErrors.includes(error_code)));
                 return result;
             }
             if (status === "needs_input") {
@@ -247,3 +247,44 @@ export const chatSend = defineContract(chatInput, chatData, (data) => {
 export const transferConfirm = defineContract(proposalInput, transferData("confirm"));
 export const transferCancel = defineContract(proposalInput, transferData("cancel"));
 export const transferStatus = defineContract(proposalInput, transferData("status"));
+
+function barcodeInput(params, scanning) {
+    input(params, scanning ? ["scope", "id", "barcode"] : ["scope", "reference"]);
+    check(["picking", "inventory"].includes(params.scope), "INVALID_INPUT");
+    const value = scanning ? params.barcode : params.reference;
+    check(text(value) && value.trim().length <= 128, "INVALID_INPUT");
+    if (scanning) {
+        check(isId(params.id), "INVALID_INPUT");
+        return { scope: params.scope, id: params.id, barcode: value.trim() };
+    }
+    return { scope: params.scope, reference: value.trim() };
+}
+
+function barcodeData(data, params) {
+    const scanning = params.id !== undefined;
+    const inventory = params.scope === "inventory";
+    fields(data, ["id", "reference", "warehouse", "operation", "lines"], scanning ? ["line_id"] : []);
+    check(isId(data.id) && text(data.reference) && text(data.warehouse));
+    check(inventory ? data.operation === "inventory" :
+        ["incoming", "outgoing", "internal"].includes(data.operation));
+    check(Array.isArray(data.lines));
+    const ids = new Set();
+    for (const line of data.lines) {
+        fields(line, ["id", "sku", "name", "uom", "done", "demand"]);
+        check(isId(line.id) && !ids.has(line.id) && [line.sku, line.name, line.uom].every(text));
+        check(Number.isFinite(line.done) && line.done >= 0);
+        check(inventory ? line.demand === null :
+            Number.isFinite(line.demand) && line.demand > 0 && line.done <= line.demand);
+        ids.add(line.id);
+    }
+    if (scanning) {
+        check(data.id === params.id && ids.has(data.line_id));
+    } else {
+        check(data.reference === params.reference);
+    }
+    return data;
+}
+
+export const barcodeOpen = defineContract(params => barcodeInput(params, false), barcodeData);
+export const barcodeScan = defineContract(params => barcodeInput(params, true), barcodeData,
+    null, ["BARCODE_NOT_FOUND", "WRONG_SKU", "EXCEEDS_DEMAND"]);

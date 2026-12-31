@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <t t-name="sgs.CameraCapture">
+    <div class="scan-camera">
+      <BarcodeVideoScanner facingMode="'environment'" onResult="props.onRead" onError="props.onFailure"/>
+    </div>
+  </t>
+
+  <t t-name="sgs.Scanner">
+    <div class="o_action sgs-workspace sgs-scanner">
+      <main>
+        <t t-set="doc" t-value="state.document"/>
+        <header>
+          <div class="scan-heading">
+            <i class="fa fa-barcode" aria-hidden="true"/>
+            <div>
+              <h1>Quét mã vạch</h1>
+              <span t-if="doc"><t t-esc="operation"/> · <t t-esc="doc.warehouse"/></span>
+            </div>
+          </div>
+          <button t-if="doc" t-on-click="() => this.reset(state.scope)" t-att-disabled="state.pending > 0">
+            <i class="fa fa-exchange" aria-hidden="true"/>
+            <t t-if="inventory"> Đổi vị trí</t><t t-else=""> Đổi phiếu</t>
+          </button>
+        </header>
+        <ViewState t-if="!allowed" kind="'error'" message="'Tài khoản này chưa có quyền quét mã vạch.'"/>
+        <ViewState t-elif="state.loading" kind="'loading'" message="'Đang tải dữ liệu…'"/>
+        <form t-elif="!doc" class="scan-card scan-open" t-on-submit.prevent="openDocument">
+          <div class="scan-tabs" role="group" aria-label="Nghiệp vụ">
+            <button type="button" t-att-aria-pressed="!inventory ? 'true' : 'false'"
+                    t-on-click="() => this.reset('picking')">Phiếu kho</button>
+            <button type="button" t-att-aria-pressed="inventory ? 'true' : 'false'"
+                    t-on-click="() => this.reset('inventory')">Kiểm kê</button>
+          </div>
+          <label for="scan-reference" t-esc="inventory ? 'Mã vị trí kiểm kê' : 'Mã phiếu nhập, xuất hoặc điều chuyển'"/>
+          <div class="scan-entry">
+            <input id="scan-reference" t-ref="entry" t-model="state.reference" maxlength="128"
+                   autocomplete="off" t-att-placeholder="inventory ? 'Ví dụ WHC/Stock' : 'Ví dụ WHC/IN/00001'"/>
+            <button class="primary" type="submit"><t t-esc="inventory ? 'Mở vị trí' : 'Mở phiếu'"/></button>
+          </div>
+          <div t-if="state.error" class="scan-error" role="alert" t-esc="state.error"/>
+        </form>
+        <t t-else="">
+          <section class="scan-card">
+            <div class="scan-title">
+              <h2 t-esc="doc.reference"/>
+              <button t-if="!inventory" t-att-disabled="state.pending > 0" t-on-click="viewPicking">
+                Xem phiếu <i class="fa fa-arrow-right" aria-hidden="true"/>
+              </button>
+            </div>
+            <div t-if="state.uncertain" class="blank" role="alert">
+              <span t-esc="state.error"/>
+              <button t-on-click="openDocument">Tải lại số lượng</button>
+            </div>
+            <ViewState t-elif="!doc.lines.length" kind="'empty'" message="'Chưa có dòng sản phẩm để quét.'"/>
+            <t t-elif="state.camera">
+              <CameraCapture onRead.bind="capture" onFailure.bind="cameraFailed"/>
+              <button t-on-click="() => state.camera = false">Tắt camera</button>
+            </t>
+            <t t-else="">
+              <form class="scan-entry" t-on-submit.prevent="submit">
+                <input t-ref="entry" aria-label="Mã vạch sản phẩm" placeholder="Quét USB hoặc nhập mã vạch"
+                       autocomplete="off" spellcheck="false"/>
+                <button type="submit" class="primary">Ghi nhận</button>
+                <button type="button" t-att-disabled="state.pending > 0" t-on-click="startCamera">
+                  <i class="fa fa-camera" aria-hidden="true"/> Camera
+                </button>
+              </form>
+              <div t-if="state.error" class="scan-error" role="alert" t-esc="state.error"/>
+              <div t-elif="state.pending" role="status">Đang xử lý <t t-esc="state.pending"/> mã…</div>
+              <div t-elif="state.success" role="status" class="scan-success">
+                <i class="fa fa-check-circle" aria-hidden="true"/> <t t-esc="state.success"/>
+              </div>
+            </t>
+          </section>
+
+          <section t-if="doc.lines.length and !state.uncertain" class="scan-card scan-lines">
+            <div class="scan-title">
+              <h2 t-esc="inventory ? 'Số lượng đã đếm' : 'Đã quét / Yêu cầu'"/>
+              <t t-set="summary" t-value="totals"/>
+              <strong t-if="inventory"><t t-esc="doc.lines.length"/> dòng</strong>
+              <strong t-elif="summary.sameUnit">
+                <t t-esc="format(summary.done)"/> / <t t-esc="format(summary.demand)"/> <t t-esc="doc.lines[0].uom"/>
+              </strong>
+              <strong t-else=""><t t-esc="summary.completed"/> / <t t-esc="doc.lines.length"/> dòng đủ</strong>
+            </div>
+            <div t-foreach="doc.lines" t-as="line" t-key="line.id" class="scan-line"
+                 t-att-class="{'last-scan': line.id === doc.line_id}">
+              <div>
+                <b t-esc="line.sku"/>
+                <span t-esc="line.name"/>
+              </div>
+              <div class="scan-quantity">
+                <b>
+                  <i t-if="line.done === line.demand" class="fa fa-check-circle" aria-label="Đã đủ"/>
+                  <t t-esc="format(line.done)"/><t t-if="!inventory"> / <t t-esc="format(line.demand)"/></t>
+                  <t> </t><t t-esc="line.uom"/>
+                </b>
+                <progress t-if="!inventory" t-att-aria-label="'Đã quét ' + line.sku"
+                          t-att-max="line.demand" t-att-value="line.done"/>
+              </div>
+            </div>
+          </section>
+        </t>
+      </main>
+    </div>
+  </t>
+</templates>
