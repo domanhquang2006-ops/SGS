@@ -30,6 +30,6 @@ services:
       - key: SGS_CHAT_API_ENABLED
         value: "1"
       - key: SGS_AI_MODE
-        value: demo
+        sync: false
       - key: SGS_AI_FALLBACK
         value: "0"
