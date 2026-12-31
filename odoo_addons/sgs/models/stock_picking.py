@@ -30,7 +30,8 @@ class StockMove(models.Model):
 
     def _update_reserved_quantity(self, need, location_id, lot_id=None, package_id=None,
                                   owner_id=None, strict=True):
-        if strict or not self.picking_id.sgs_wait_full:
+        sale_delivery = self.sale_line_id and self.picking_type_id.code == "outgoing"
+        if strict or not (self.picking_id.sgs_wait_full or sale_delivery):
             return super()._update_reserved_quantity(
                 need, location_id, lot_id, package_id, owner_id, strict,
             )
@@ -45,6 +46,7 @@ class StockMove(models.Model):
         locked = quants.try_lock_for_update(allow_referencing=True)
         if not locked or len(locked) != len(quants):
             return 0.0
+        locked.invalidate_recordset(["quantity", "reserved_quantity"])
         scoped = self.with_context(sgs_reservation_quant_ids=tuple(locked.ids))
         return super(StockMove, scoped)._update_reserved_quantity(
             need, location_id, lot_id, package_id, owner_id, strict,
@@ -74,6 +76,28 @@ class StockPicking(models.Model):
                     key = (line.product_id, line.location_id, line.lot_id, line.package_id)
                     required[key] += line.quantity_product_uom
 
+        self._sgs_check_reservations(required)
+
+    def _sgs_check_sale_stock(self):
+        """Allow partial deliveries, but never consume someone else's reservation."""
+        check_stock_scope(self.env)
+        required = defaultdict(float)
+        for picking in self:
+            warehouse = picking.picking_type_id.warehouse_id
+            warehouse.check_access("read")
+            if picking.state == "draft" or picking.company_id != self.env.company:
+                raise UserError(self.env._("Xác nhận phiếu xuất tại công ty hiện tại trước khi giao."))
+            for move in picking.move_ids.filtered(
+                lambda m: m.product_id.is_storable and m.state not in ("cancel", "done")
+            ):
+                for line in move.move_line_ids:
+                    if line.owner_id or line.location_id.usage != "internal" or line.location_id.warehouse_id != warehouse:
+                        raise UserError(self.env._("Hàng giao phải thuộc công ty và đúng kho xuất."))
+                    key = (line.product_id, line.location_id, line.lot_id, line.package_id)
+                    required[key] += line.quantity_product_uom
+        self._sgs_check_reservations(required)
+
+    def _sgs_check_reservations(self, required):
         # Include the transfer's own reservation. Subtracting it a second time
         # would reject a fully reserved transfer of the last available units.
         for (product, location, lot, package), quantity in required.items():
@@ -89,6 +113,16 @@ class StockPicking(models.Model):
             held = sum(quants.mapped("reserved_quantity"))
             if product.uom_id.compare(held, quantity) < 0 or product.uom_id.compare(on_hand, held) < 0:
                 raise UserError(self.env._("Kho nguồn chưa đủ hàng cho các phiếu đã giữ chỗ."))
+
+    def _action_done(self):
+        # Run after the backorder wizard too, in the transaction moving stock.
+        deliveries = self.filtered(
+            lambda p: p.picking_type_code == "outgoing" and p.state not in ("done", "cancel")
+            and (p.sale_id or p.move_ids.sale_line_id)
+        )
+        if deliveries:
+            deliveries._sgs_check_sale_stock()
+        return super()._action_done()
 
     def button_validate(self):
         """Block partial and forced transfers before standard validation or backorders."""

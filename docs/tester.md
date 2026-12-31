@@ -506,6 +506,21 @@ của tester, nằm ngoài RTM của `srs.md`**, nhằm phủ `FR-AUTH-003` và 
 | `TC-NFR-04` | `NFR-04` | Hiệu năng & Chịu lỗi AI | Đo thời gian phản hồi thực tế + chạy `TC-SGS-009, TC-BAR-01..04, TC-AI2-03`: Odoo/Barcode `<= 2s`, AI mục tiêu `<= 8s` (timeout `25s`), lỗi AI không hỏng chứng từ | `Not Run` |
 | `TC-NFR-05` | `NFR-05` | Bảo trì & Tuân thủ Odoo 19 | Kiểm tra `git diff` lõi Odoo sạch 100% (mọi code nằm trong `odoo_addons/sgs`), không phụ thuộc Enterprise (`stock_barcode`), sản phẩm dùng `type='consu'` + `is_storable=True`, cài mới và nâng cấp `-u sgs` không lỗi (`SGS-40`) | `Not Run` |
 
+### SGS-25 · Chi tiết TC-SAL-01..03
+
+Chạy `--test-tags sgs_sales` trên DB thử. Đối chiếu thêm bằng giao diện.
+
+1. Nhập 10 tại HN và 3 tại HCM. Đổi kho trên báo giá, xác nhận 3 tại HCM.
+   Chỉ HCM giữ 3, HN còn khả dụng 10.
+2. Đặt 15 tại HN, thử xuất 15 phải bị chặn. Giao 10, tạo Backorder, nhập 5
+   rồi giao nốt. Thử hai đơn 7 và 6 cùng tranh 10, đơn sau chỉ giữ 3.
+3. Hủy trước giao và kiểm tra giữ chỗ về 0. Xác nhận lượng 0 hoặc âm phải lỗi.
+
+Trên DB dùng một lần có tiền tố `sgs_poc02_`, chạy trong Odoo shell
+`from odoo.addons.sgs.tests.test_sales_concurrency import run_sales_race`
+rồi `run_sales_race(env)`. Hai giao dịch xác nhận cùng lúc phải giữ đúng một
+đơn vị, đơn còn lại chờ. Phép thử này có commit dữ liệu riêng.
+
 ## 13. Tổ chức mã kiểm thử và chuẩn ghi nhận kết quả
 
 ### 13.1. Vị trí kiểm thử tự động theo kiến trúc và backlog

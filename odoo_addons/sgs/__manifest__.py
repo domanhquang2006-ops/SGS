@@ -10,6 +10,7 @@
         "data/warehouse_phase2_data.xml",
         "views/res_users_views.xml",
         "views/dashboard.xml",
+        "views/sale_order_views.xml",
     ],
     "demo": ["demo/warehouse_demo.xml", "demo/product_demo.xml"],
     "assets": {
