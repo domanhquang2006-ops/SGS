@@ -78,7 +78,32 @@ class ResUsers(models.Model):
 
     def write(self, vals):
         self._sgs_validate_warehouse_commands(vals)
-        return super().write(vals)
+        result = super().write(vals)
+        if "allowed_warehouse_ids" in vals:
+            # ir.rule caches domains containing the previous assignment.
+            self.env.registry.clear_cache()
+        return result
+
+    @api.constrains("group_ids")
+    def _check_sgs_roles(self):
+        roles = self.env.ref("sgs.privilege_sgs_role", raise_if_not_found=False)
+        if roles:
+            for user in self:
+                groups = user.all_group_ids
+                if (groups & (self.env.ref("sgs.group_sgs_sales") | self.env.ref("sgs.group_sgs_warehouse"))
+                        and groups & (self.env.ref("sgs.group_sgs_cost_viewer") | self.env.ref("purchase.group_purchase_user")
+                                      | self.env.ref("stock.group_stock_manager") | self.env.ref("base.group_erp_manager"))):
+                    raise ValidationError(self.env._("Vai trò Kho/Bán hàng không được kiêm quyền quản trị hoặc giá vốn."))
+                if len(user.all_group_ids.filtered(lambda group: group.privilege_id == roles)) > 1:
+                    raise ValidationError(self.env._("Chỉ chọn một vai trò SGS cho mỗi tài khoản."))
+
+    def _sgs_visible_warehouses(self):
+        """Sales can compare active warehouses in the current company."""
+        self._sgs_check_chat_access()
+        domain = [("company_id", "=", self.env.company.id), ("active", "=", True)]
+        if not self.env.user.has_group("sgs.group_sgs_sales"):
+            domain.append(("id", "in", self.env.user.allowed_warehouse_ids.ids))
+        return self.env["stock.warehouse"].search(domain, order="name, id")
 
     @api.constrains("allowed_warehouse_ids", "company_ids")
     def _check_sgs_warehouse_assignment(self):
@@ -111,23 +136,20 @@ class ResUsers(models.Model):
 
     def _sgs_check_warehouse_access(self, warehouse_id):
         self._sgs_check_chat_access()
-        user = self.env.user
         if type(warehouse_id) is not int or warehouse_id <= 0:
             raise AccessError(self.env._("Warehouse access denied."))
 
-        warehouse = self.env["stock.warehouse"].search([
-            ("id", "=", warehouse_id),
-            ("id", "in", user.allowed_warehouse_ids.ids),
-            ("company_id", "=", self.env.company.id),
-            ("active", "=", True),
-        ], limit=1)
+        warehouse = self._sgs_visible_warehouses().filtered(lambda wh: wh.id == warehouse_id)
         if not warehouse:
             raise AccessError(self.env._("Warehouse access denied."))
         return warehouse
 
     def _sgs_check_transfer_access(self, source_warehouse_id, destination_warehouse_id):
         self._sgs_check_chat_access()
-        if not self.env.user.has_group("sgs.group_sgs_transfer_approver"):
+        if not self.env.user.has_groups(
+            "sgs.group_sgs_transfer_approver,!sgs.group_sgs_warehouse,"
+            "!sgs.group_sgs_sales,!sgs.group_sgs_purchase"
+        ):
             raise AccessError(self.env._("Transfer approval access denied."))
         return (
             self._sgs_check_warehouse_access(source_warehouse_id),

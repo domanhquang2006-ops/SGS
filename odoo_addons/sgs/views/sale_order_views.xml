@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_order_form_sgs_stock" model="ir.ui.view">
+        <field name="name">sale.order.form.sgs.stock</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale_stock.view_order_form_inherit_sale_stock"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='partner_id']" position="after">
+                <field name="warehouse_id" string="Kho xuất" options="{'no_create': True}"
+                       domain="[('company_id', '=', company_id)]" readonly="state not in ['draft', 'sent']"
+                       required="1" force_save="1"/>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='product_uom_qty']" position="before">
+                <field name="sgs_on_hand" optional="show" invisible="not is_storable"/>
+                <field name="sgs_reserved" optional="show" invisible="not is_storable"/>
+                <field name="sgs_available" optional="show" invisible="not is_storable"
+                       decoration-danger="sgs_available &lt; product_uom_qty and parent.state in ['draft', 'sent']"/>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/form//field[@name='product_uom_id']" position="after">
+                <field name="sgs_available" invisible="not is_storable"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
