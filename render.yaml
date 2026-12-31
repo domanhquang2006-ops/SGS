@@ -6,7 +6,7 @@ services:
     region: singapore
     branch: staging
     dockerfilePath: ./Dockerfile
-    healthCheckPath: /web/health
+    healthCheckPath: /web/login
     autoDeployTrigger: checksPass
     envVars:
       - key: PORT
