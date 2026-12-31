@@ -172,11 +172,13 @@ test("SGS menu - sidebar shows only the shortcuts Odoo grants", async () => {
     expect(".sgs-rail .fa-users").toHaveCount(0);
     expect(".sgs-rail .fa-shopping-cart").toHaveCount(0);
     expect(".sgs-rail .fa-truck").toHaveCount(0);
+    expect(".sgs-rail .fa-check-square-o").toHaveCount(0);
     app.menu = {
         getApps: () => [],
         getAll: () => [
             { id: 71, name: "Quản lý người dùng", xmlid: "sgs.menu_users" },
             { id: 72, name: "Khác", xmlid: "stock.menu_stock_root" },
+            { id: 74, name: "Kiểm kê tồn kho", xmlid: "sgs.menu_inventory_adjustments" },
             { id: 73, name: "Phiếu nhập kho", xmlid: "sgs.menu_incoming_pickings" },
             { id: 70, name: "Đơn mua hàng", xmlid: "sgs.menu_purchase_orders" },
         ],
@@ -184,17 +186,19 @@ test("SGS menu - sidebar shows only the shortcuts Odoo grants", async () => {
     };
     app.navigate(1);
     await animationFrame();
-    const shortcutIcons = [...app.workspace.el.querySelectorAll(".sgs-rail .fa-shopping-cart, .sgs-rail .fa-truck, .sgs-rail .fa-users")]
+    const shortcutIcons = [...app.workspace.el.querySelectorAll(".sgs-rail .fa-shopping-cart, .sgs-rail .fa-truck, .sgs-rail .fa-check-square-o, .sgs-rail .fa-users")]
         .map(el => el.className);
     expect(shortcutIcons).toEqual([
         "fa fa-fw fa-shopping-cart",
         "fa fa-fw fa-truck",
+        "fa fa-fw fa-check-square-o",
         "fa fa-fw fa-users",
     ]);
     app.workspace.el.querySelector(".sgs-rail .fa-shopping-cart").parentElement.click();
     app.workspace.el.querySelector(".sgs-rail .fa-truck").parentElement.click();
+    app.workspace.el.querySelector(".sgs-rail .fa-check-square-o").parentElement.click();
     app.workspace.el.querySelector(".sgs-rail .fa-users").parentElement.click();
-    expect.verifySteps(["menu 70", "menu 73", "menu 71"]);
+    expect.verifySteps(["menu 70", "menu 73", "menu 74", "menu 71"]);
 });
 
 test("SGS shell - sidebar stays on Odoo screens and hides on the dashboard", async () => {
