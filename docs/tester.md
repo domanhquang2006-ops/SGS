@@ -285,6 +285,13 @@ Hồi quy QA #78 sau khi nâng cấp module `sgs`
 3. Trên PO khác đã xác nhận và chưa nhận hàng, thử đổi ngày dự kiến,
    đơn giá, chiết khấu, thêm dòng rồi hủy. Kiểm tra dịch chuyển đồng bộ
    và phiếu nhập bị hủy. Ghi mã PO, mã phiếu, số lượng và commit vào #78.
+4. Dùng bảng giá nhà cung cấp có hai bậc (dưới 5 và từ 5 trở lên).
+   Xác nhận PO 4 sản phẩm rồi sửa 4 → 5 ngay trên form. Lưu được đơn giá
+   tự tính theo bậc mới và phiếu nhập còn mở có nhu cầu 5.
+5. Xác nhận PO khác với 4 sản phẩm. Kho nhận 2 và tạo Backorder cho 2 còn
+   lại. Mua hàng mở lại PO, chỉ sửa số lượng từ 4 → 6 rồi lưu. Phiếu đã
+   hoàn thành vẫn nhận 2, tồn vẫn là 2 và Backorder cũ có nhu cầu 4. Lưu
+   lại 6 không tạo thêm phiếu. Kho nhận tiếp 4 để đối chiếu tổng nhận 6.
 
 ### 9.1. Ma trận kiểm thử quyền 5 vai trò theo `srs.md` & `odoo_research.md`
 

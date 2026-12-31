@@ -14,6 +14,7 @@ _DESK = "sgs.group_sgs_sales,sgs.group_sgs_purchase"
 # These are private Python execution scopes, never client-provided Odoo context.
 _valuing = ContextVar("sgs_valuing", default=False)
 _from_order = ContextVar("sgs_from_order", default=False)
+_purchase_lines = ContextVar("sgs_purchase_lines", default=None)
 
 
 def _inside(scope, method, *args, **kwargs):
@@ -156,14 +157,20 @@ class PurchaseLine(models.Model):
         return _inside(_from_order, super()._update_move_date_deadline, new_date)
 
     def write(self, vals):
-        """Allow purchase_stock to reprice open moves within a PO line edit."""
-        # Odoo 19 writes the price directly in write(), without a private hook.
-        # Never run relational commands (especially move_ids) in this scope.
-        if ({"price_unit", "discount"} & vals.keys()
-                and vals.keys() <= {"price_unit", "discount", "product_qty", "date_planned"}
-                and self.env.user.has_group("sgs.group_sgs_purchase")):
-            return _inside(_from_order, super().write, vals)
-        return super().write(vals)
+        """Identify the PO lines whose moves purchase_stock may reprice."""
+        if not self.env.user.has_group("sgs.group_sgs_purchase"):
+            return super().write(vals)
+        # A normal form save can include taxes and technical price fields.
+        # Keep nested commands on moves and other related records outside the scope.
+        related_fields = (vals.keys() & self._fields.keys()) - {"tax_ids"}
+        if any(self._fields[name].type in ("one2many", "many2many") for name in related_fields):
+            return super().write(vals)
+        self.check_access("write")
+        token = _purchase_lines.set(self)
+        try:
+            return super().write(vals)
+        finally:
+            _purchase_lines.reset(token)
 
 
 class SaleOrder(models.Model):
@@ -209,6 +216,28 @@ class StockMove(StockAccess, CostAccess, models.Model):
     value_computed_justification = fields.Text(groups=_COST)
     standard_price = fields.Float(groups=_COST)
     price_unit = fields.Float(groups=_BUY)
+
+    def _from_purchase_line_write(self):
+        lines = _purchase_lines.get()
+        return (
+            bool(self and lines)
+            and self.env.cr is lines.env.cr
+            and self.env.uid == lines.env.uid
+            and all(move.purchase_line_id in lines for move in self)
+        )
+
+    def write(self, vals):
+        """Allow the native price update on open moves of the edited PO line."""
+        if (vals.keys() == {"price_unit"} and self._from_purchase_line_write()
+                and all(move.state not in ("done", "cancel") for move in self)):
+            return _inside(_from_order, super().write, vals)
+        return super().write(vals)
+
+    def _set_value(self, correction_quantity=None):
+        # purchase_stock revalues receipts already completed when PO demand changes.
+        if self._from_purchase_line_write():
+            return _inside(_from_order, super()._set_value, correction_quantity)
+        return super()._set_value(correction_quantity)
 
     def _action_confirm(self, merge=True, merge_into=False, create_proc=True):
         # Core merges moves using price_unit as a grouping key.

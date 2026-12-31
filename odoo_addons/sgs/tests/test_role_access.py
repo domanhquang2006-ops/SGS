@@ -137,14 +137,67 @@ class TestRoleAccess(TransactionCase):
         po.button_cancel()
         self.assertEqual(po.picking_ids.state, "cancel")
 
+    def test_po_web_save_reprices_at_vendor_quantity_break(self):
+        """A confirmed line save carries the price and its technical fields together."""
+        seller = self.seller.copy({"min_qty": 5, "price": 80000})
+        self.seller.price = 100000
+        po = self._confirmed_po(4)
+        line = po.order_line
+        receipt = po.picking_ids
+        self.assertEqual(line.price_unit, 100000)
+        po.web_save({"order_line": [Command.update(line.id, {
+            "product_qty": 5,
+            "price_unit": 80000,
+            "technical_price_unit": 80000,
+            "selected_seller_id": seller.id,
+        })]}, {"order_line": {"fields": {"product_qty": {}, "price_unit": {}}}})
+        self.assertEqual(po.picking_ids, receipt)
+        self.assertEqual(line.product_qty, 5)
+        self.assertEqual(line.price_unit, 80000)
+        self.assertEqual(line.selected_seller_id.id, seller.id)
+        self.assertEqual(receipt.move_ids.product_uom_qty, 5)
+        self.assertEqual(receipt.move_ids.price_unit, line._get_stock_move_price_unit())
+
+    def test_po_web_save_after_partial_receipt(self):
+        """Increasing demand on a partially received PO updates its existing backorder."""
+        po = self._confirmed_po(4)
+        line = po.order_line
+        receipt = po.picking_ids.with_user(self.warehouse)
+        receipt.move_ids.quantity = 2
+        receipt.move_ids.picked = True
+        action = receipt.button_validate()
+        self.assertEqual(action["res_model"], "stock.backorder.confirmation")
+        receipt.env[action["res_model"]].with_context(action["context"]).create({}).process()
+        backorder = po.picking_ids - receipt.with_user(self.purchase)
+        self.assertEqual(receipt.state, "done")
+        self.assertEqual(line.qty_received, 2)
+        self.assertEqual(backorder.move_ids.product_uom_qty, 2)
+        received_move = receipt.move_ids.with_user(self.purchase)
+        before = received_move.value
+        for qty in (6, 6):
+            po.web_save({"order_line": [Command.update(line.id, {"product_qty": qty})]}, {})
+            self.assertEqual(len(po.picking_ids), 2)
+            self.assertEqual(line.product_qty, 6)
+            self.assertEqual(line.qty_received, 2)
+            self.assertEqual(receipt.move_ids, received_move)
+            self.assertEqual(received_move.quantity, 2)
+            self.assertEqual(received_move.value, before)
+            self.assertEqual(sum(backorder.move_ids.mapped("product_uom_qty")), 4)
+            self.assertEqual(warehouse_totals(self.warehouse.env, self.wh.id, self.product)[self.product.id], [2, 0])
+        backorder.with_user(self.warehouse).button_validate()
+        self.assertEqual(line.qty_received, 6)
+        self.assertEqual(warehouse_totals(self.warehouse.env, self.wh.id, self.product)[self.product.id], [6, 0])
+
     def test_po_cannot_edit_stock_directly(self):
         """Nested move commands must never inherit the private order scope."""
         line = self._confirmed_po().order_line
         move = line.move_ids
-        with self.assertRaises(AccessError), self.env.cr.savepoint():
-            line.write({"product_qty": 8, "price_unit": 120,
-                        "move_ids": [Command.update(move.id, {"quantity": 1})]})
-        self.assertEqual(line.product_qty, 5)
+        for vals in ({"quantity": 1}, {"price_unit": 99}, {"value": 99}):
+            with self.subTest(vals=vals):
+                with self.assertRaises(AccessError), self.env.cr.savepoint():
+                    line.write({"product_qty": 8, "price_unit": 120,
+                                "move_ids": [Command.update(move.id, vals)]})
+                self.assertEqual(line.product_qty, 5)
         with self.assertRaises(AccessError):
             move.write({"price_unit": 100})
 
