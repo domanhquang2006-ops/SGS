@@ -67,10 +67,14 @@ class StockPicking(models.Model):
         for picking in self:
             if picking.state != "assigned":
                 raise UserError(self.env._("Hãy xác nhận phiếu và giữ đủ hàng trước khi xuất."))
+            # Once scanning starts, Odoo drops every line that was not picked.
+            scanning = any(picking.move_line_ids.mapped("picked"))
             for move in picking.move_ids.filtered(lambda m: m.state not in ("cancel", "done")):
-                if move.product_uom.compare(move.quantity, move.product_uom_qty) != 0:
+                lines = move.move_line_ids.filtered(lambda line: line.picked or not scanning)
+                if move.product_id.uom_id.compare(
+                        sum(lines.mapped("quantity_product_uom")), move.product_qty) != 0:
                     raise UserError(self.env._("Cần giữ đủ và xuất đúng số lượng yêu cầu."))
-                for line in move.move_line_ids:
+                for line in lines:
                     if line.owner_id or line.location_id.usage != "internal":
                         raise UserError(self.env._("Chỉ được chuyển hàng nội bộ thuộc công ty."))
                     key = (line.product_id, line.location_id, line.lot_id, line.package_id)
