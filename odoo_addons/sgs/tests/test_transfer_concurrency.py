@@ -9,6 +9,7 @@ from odoo import Command, api
 from odoo.tests.common import new_test_user
 
 from ..services.transfer_service import prepare_transfer_draft
+from .test_barcode_concurrency import run_scan_race
 
 
 def run_poc(env):
@@ -161,3 +162,4 @@ def run_poc(env):
             check.assertEqual(sum(held for _, _, held in snapshot(session)), 0)
             cr.commit()
         print(f"SGS-Stock {iteration + 1}/5: two managers, one Ready and one Waiting")
+    run_scan_race(env)

@@ -16,3 +16,5 @@ from . import test_valuation_fifo_avco
 from . import test_sales_stock
 from . import test_sales_concurrency
 from . import test_inventory_adjustment
+from . import test_barcode
+from . import test_barcode_concurrency
